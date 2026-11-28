@@ -4,7 +4,7 @@
 
 import { ensureJournalRecovery } from './journalRecovery.js';
 
-export const PWA_VERSION = 'v76';
+export const PWA_VERSION = 'v77';
 
 export const isStaticHost = typeof window !== 'undefined' && (
   window.location.hostname.includes('github.io') ||

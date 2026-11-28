@@ -187,30 +187,38 @@ test('a late stale read cannot erase marks after the pending save was acknowledg
 });
 
 // Current publication is checked separately from the frozen November 9 regression fixture.
-test('November 23 import has all groups, correct Tripolsky slots and identical public data', () => {
+test('November 30 import has all groups, correct Tripolsky slots and identical public data', () => {
   const schedule = JSON.parse(readFileSync('data/schedule.json', 'utf8'));
   const source = JSON.parse(readFileSync('data/schedule-source.json', 'utf8'));
   const all = JSON.parse(readFileSync('data/schedules_all.json', 'utf8'));
-  assert.equal(schedule.weekStart, '2026-11-23');
-  assert.equal(schedule.weekEnd, '2026-11-28');
+  assert.equal(schedule.weekStart, '2026-11-30');
+  assert.equal(schedule.weekEnd, '2026-12-05');
   assert.equal(source.groups.length, 26);
   assert.deepEqual(schedule.lessons.map(l => `${l.dayOfWeek}/${l.lessonNumber}/${l.group}/${l.subgroup}`), [
-    '2/1/11фм/2', '4/3/11МС/2', '4/4/11ф/2', '5/1/11ф/2', '5/3/11МС/2', '5/4/11фм/2',
+    '1/2/11фм/2', '1/3/11МС/2', '1/4/11ф/2',
+    '2/3/11фм/2', '2/4/11ф/2',
+    '3/4/11фм/2',
+    '4/3/11МС/2', '4/4/11ф/2',
+    '5/1/11ф/2', '5/4/11фм/2',
   ]);
   assert.deepEqual(schedule.lessons, all['Трипольский']);
   const lessons = Object.values(all).flat();
   assert.equal(lessons.length, source.lessons);
   assert.deepEqual(new Set(lessons.map(l => l.group)), new Set(source.groups));
   assert.equal(new Set(lessons.map(l => l.id)).size, lessons.length);
-  assert.ok(lessons.every(l => l.id.startsWith('photo_20261123_')));
-  for (const group of ['31ф', '31фм', '32ф', '33ф', '41ф', '42ф', '43ф', '51ф']) {
+  assert.ok(lessons.every(l => l.id.startsWith('photo_20261130_')));
+  for (const group of ['31ф', '31фм', '32ф', '33ф', '41ф', '42ф', '43ф']) {
     const practice = lessons.filter(l => l.group === group);
-    assert.equal(practice.length, group === '42ф' ? 42 : 41);
+    const expected = group === '42ф' ? 42 : (group === '31ф' || group === '43ф') ? 40 : 41;
+    assert.equal(practice.length, expected);
     assert.ok(practice.every(l => l.subject === 'Производственная практика'));
   }
-  assert.deepEqual(source.events, [{
-    date: '2026-11-23', startTime: '12:20', subject: 'Разговоры о важном', classroom: 'Актовый зал', groups: ['11МС', '11ф'],
-  }]);
+  const g51 = lessons.filter(l => l.group === '51ф');
+  assert.equal(g51.length, 8);
+  assert.deepEqual(source.events, [
+    { date: '2026-11-30', startTime: '12:20', subject: 'Разговоры о важном', classroom: 'Актовый зал', groups: ['11ф'] },
+    { date: '2026-12-03', startTime: '09:00', subject: 'Экзамен МДК 02.02', classroom: 'О, ауд. 231', groups: ['41лм'] },
+  ]);
   for (const name of ['schedule.json', 'schedules.json', 'schedules_all.json', 'teachers.json', 'schedule-source.json']) {
     assert.equal(readFileSync(`data/${name}`, 'utf8'), readFileSync(`public/data/${name}`, 'utf8'));
   }
