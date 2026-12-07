@@ -3,7 +3,9 @@
 // ==========================================================================
 import { state } from './state.js';
 import { getStudentSubgroup, setStudentSubgroup } from './studentSubgroups.js';
-import { captureJournalMarks, getJournalDraft, journalStudents, attendanceKey } from './journalDraft.js';
+import { captureJournalMarks, getJournalDraft, journalStudents, attendanceKey, markJournalMarksEdited } from './journalDraft.js';
+import { normalizeGroup } from './lessonProgress.js';
+import { markJournalDirty } from './formGuard.js';
 
 export function updateJournalStudents() {
   const groupSel = document.getElementById('journalGroupSelect');
@@ -18,7 +20,8 @@ export function updateJournalStudents() {
   const currentMarks = captureJournalMarks();
   const draft = getJournalDraft();
 
-  const allStudents = journalStudents(group, state.studentsByGroup[group] || []);
+  const rosterKey = Object.keys(state.studentsByGroup || {}).find(k => normalizeGroup(k) === normalizeGroup(group));
+  const allStudents = journalStudents(group, (rosterKey && state.studentsByGroup[rosterKey]) || []);
   let filteredStudents = allStudents.map((s, idx) => {
     const recorded = draft.entry?.attendance;
     const recordedSubgroup = Number(draft.entry?.subgroup);
@@ -148,7 +151,17 @@ export function updateJournalStudents() {
             badge.textContent = '📋 Уважит.';
           }
         }
+        captureJournalMarks();
+        markJournalDirty();
+        markJournalMarksEdited();
       });
+    });
+
+    row.querySelector('.grade-select')?.addEventListener('change', () => {
+      if (state.isGuestMode) return;
+      captureJournalMarks();
+      markJournalDirty();
+      markJournalMarksEdited();
     });
 
     listEl.appendChild(row);

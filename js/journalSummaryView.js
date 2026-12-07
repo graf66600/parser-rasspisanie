@@ -228,9 +228,7 @@ export function openJournalSummary(group) {
     (state.journalEntries || []).forEach((e) => {
       if (matchesJournalTeacher(e, currentTeacher) && e.group) groups.add(e.group);
     });
-    if (groups.size === 0) {
-      Object.keys(state.studentsByGroup || {}).forEach((g) => groups.add(g));
-    }
+    Object.keys(state.studentsByGroup || {}).forEach((g) => groups.add(g));
     sel.innerHTML = '';
     const unique = uniqueGroupNames(groups);
     Array.from(unique.values()).sort().forEach((g) => {

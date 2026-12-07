@@ -4,6 +4,7 @@ import { ensureJournalRecovery, getJournalConflicts, makeJournalBackup, readLoca
   rememberJournalBaseline, resolveJournalConflict } from './journalRecovery.js';
 import { mergeJournalEntry } from './journalMerge.js';
 import { matchesJournalTeacher } from './lessonProgress.js';
+import { hasUnsavedJournalMarks } from './journalDraft.js';
 
 const element = (tag, className, text) => {
   const node = document.createElement(tag);
@@ -26,17 +27,24 @@ export function renderJournalSafety() {
   const container = document.getElementById('journalSafetyBar');
   if (!container) return;
   try {
+    const unsaved = !state.isGuestMode && hasUnsavedJournalMarks();
     const pending = getSyncQueue().length;
     const sync = getSyncStatus();
     const conflicts = getJournalConflicts().filter(item => !item.resolvedAt && matchesJournalTeacher(item.local || item.remote || {}, state.currentTeacher));
     const label = container.querySelector('[data-safety-status]');
     const detail = container.querySelector('[data-safety-detail]');
-    label.textContent = sync.syncing ? 'Отправка изменений…' : conflicts.length ? 'Нужно сравнить отметки' : pending ? 'Изменения ждут отправки'
+    const retry = container.querySelector('[data-retry-sync]');
+    label.textContent = sync.syncing ? 'Отправка изменений…'
+      : unsaved ? 'Есть несохранённые отметки'
+      : conflicts.length ? 'Нужно сравнить отметки'
+      : pending ? 'Изменения ждут отправки'
       : navigator.onLine ? 'Локальная копия сохранена' : 'Работа без интернета';
-    detail.textContent = conflicts.length ? `Различий между версиями: ${conflicts.length}. Обе копии сохранены.`
+    detail.textContent = unsaved ? 'Нажмите «Сохранить и синхронизировать» или «Сохранить занятие», чтобы перенести оценки и пропуски в ведомость.'
+      : conflicts.length ? `Различий между версиями: ${conflicts.length}. Обе копии сохранены.`
       : pending ? `В очереди: ${pending}. ${sync.error || 'Не очищайте данные приложения.'}`
       : 'Ведомость использует те же сохранённые записи, что и журнал.';
-    container.dataset.state = conflicts.length ? 'conflict' : pending ? 'pending' : 'saved';
+    container.dataset.state = unsaved || conflicts.length ? 'conflict' : pending ? 'pending' : 'saved';
+    if (retry) retry.textContent = unsaved ? 'Сохранить и синхронизировать' : 'Синхронизировать';
     const compare = container.querySelector('[data-compare]');
     compare.hidden = !conflicts.length;
   } catch {
@@ -137,10 +145,11 @@ export function setupJournalSafety() {
   backup.onclick = exportJournalBackup;
   const compare = element('button', 'journal-tool-button', 'Сравнить'); compare.type = 'button'; compare.dataset.compare = '';
   compare.onclick = showJournalConflicts;
-  const retry = element('button', 'journal-tool-button', 'Синхронизировать'); retry.type = 'button';
+  const retry = element('button', 'journal-tool-button', 'Синхронизировать'); retry.type = 'button'; retry.dataset.retrySync = '';
   retry.onclick = () => window.dispatchEvent(new Event('pwa_journal_refresh'));
   actions.append(backup, retry, compare); bar.append(copy, actions); section.prepend(bar);
   window.addEventListener('pwa_journal_updated', renderJournalSafety);
+  window.addEventListener('pwa_journal_draft_changed', renderJournalSafety);
   window.addEventListener('pwa_sync_updated', renderJournalSafety);
   window.addEventListener('online', renderJournalSafety);
   window.addEventListener('offline', renderJournalSafety);

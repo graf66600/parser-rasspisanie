@@ -10,13 +10,25 @@ const contextKey = () => [normalizeTeacher(state.currentTeacher),
   document.getElementById('journalDateInput')?.value,
   document.getElementById('journalLessonNumSelect')?.value].join('|');
 let revision = 0;
-let draft = { context: '', key: '', entry: null, attendance: {}, dirty: false };
+let draft = { context: '', key: '', entry: null, attendance: {}, dirty: false, marksEdited: false };
 
 export function resetJournalDraft(entry = null) {
   const context = contextKey();
   draft = { context, key: `${context}|${++revision}`, entry: entry ? structuredClone(entry) : null,
-    attendance: structuredClone(entry?.attendance || {}), dirty: false };
+    attendance: structuredClone(entry?.attendance || {}), dirty: false, marksEdited: false };
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('pwa_journal_draft_changed'));
   return draft;
+}
+
+export function markJournalMarksEdited() {
+  const current = getJournalDraft();
+  current.marksEdited = true;
+  current.dirty = true;
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('pwa_journal_draft_changed'));
+}
+
+export function hasUnsavedJournalMarks() {
+  return Boolean(getJournalDraft().marksEdited);
 }
 
 export function getJournalDraft() {

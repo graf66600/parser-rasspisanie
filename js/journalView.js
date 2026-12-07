@@ -1,7 +1,7 @@
 // ==========================================================================
 // JOURNAL VIEW: LESSON ENTRY, TOPIC AUTOFILL & FORM LOGIC
 // ==========================================================================
-import { scheduleOnDate, findProgram, solePracticeSubgroup } from './lessonProgress.js';
+import { scheduleOnDate, findProgram, solePracticeSubgroup, normalizeGroup } from './lessonProgress.js';
 import { state } from './state.js';
 import {
   getRecommendedLesson,
@@ -18,10 +18,10 @@ import {
 import { loadEntryToForm, findExistingJournalEntry } from './journalEdit.js';
 import { enqueueJournalEntry, flushSyncQueue } from './syncQueue.js';
 import { clearJournalTombstone } from './syncStorage.js';
-import { captureJournalMarks, boundJournalEntry, getJournalDraft } from './journalDraft.js';
+import { captureJournalMarks, boundJournalEntry, getJournalDraft, markJournalMarksEdited } from './journalDraft.js';
 import { mergeJournalEntry } from './journalMerge.js';
 import { ensureJournalRecovery, archiveJournalConflicts } from './journalRecovery.js';
-import { markJournalClean } from './formGuard.js';
+import { markJournalClean, markJournalDirty } from './formGuard.js';
 
 export { updateJournalStudents, loadJournalHistory, renderJournalHistory, deleteJournalEntry };
 export { loadEntryToForm, findExistingJournalEntry };
@@ -62,7 +62,7 @@ export function autoFillTopicForGroup(group, lessonNum) {
 
   } else {
     const foundLesson = state.schedule?.lessons?.find(
-      (l) => l.group === group && Number(l.lessonNumber) === Number(lessonNum)
+      (l) => normalizeGroup(l.group) === normalizeGroup(group) && Number(l.lessonNumber) === Number(lessonNum)
     );
     if (topicInput) {
       topicInput.value = foundLesson?.subject ? `Тема: ${foundLesson.subject}` : 'Тема занятия';
@@ -141,6 +141,9 @@ export function setupJournalListeners() {
         badge.textContent = 'Был';
       }
     });
+    captureJournalMarks();
+    markJournalDirty();
+    markJournalMarksEdited();
   });
 
   document.getElementById('resetAttendanceBtn')?.addEventListener('click', () => {
@@ -155,6 +158,9 @@ export function setupJournalListeners() {
         badge.textContent = '✕ Не был';
       }
     });
+    captureJournalMarks();
+    markJournalDirty();
+    markJournalMarksEdited();
   });
 
   document.getElementById('autoFillTopicBtn')?.addEventListener('click', () => {
@@ -163,81 +169,99 @@ export function setupJournalListeners() {
   });
 
   document.getElementById('saveJournalBtn')?.addEventListener('click', async () => {
-    const group = groupSel?.value;
-    if (!group?.trim()) { alert('Выберите группу перед сохранением.'); return; }
-    if (state.isGuestMode) { alert('Для изменения отметок войдите как преподаватель.'); return; }
-    const lessonNumber = Number(lessonSel?.value || 1);
-    const date = dateInput?.value || new Date().toISOString().split('T')[0];
-    const topic = topicInput?.value || 'Практическое занятие';
-    const notes = document.getElementById('journalNotesInput')?.value || '';
-
-    const currentTeacher = state.currentTeacher || 'Преподаватель';
-    const subgroupSel = subgSel?.value;
-    const loaded = getJournalDraft().entry;
-    const selectedSubgroup = (subgroupSel === '1' || subgroupSel === '2') ? Number(subgroupSel) : null;
-    const subgroupVal = loaded ? Number(loaded.subgroup) || null : selectedSubgroup;
-    const foundLesson = scheduleOnDate(state, date).find(l => l.group === group
-      && Number(l.lessonNumber) === lessonNumber
-      && (Number(l.subgroup) || null) === subgroupVal);
-    const existing = loaded || boundJournalEntry(group, lessonNumber, date, subgroupSel) || findExistingJournalEntry(group, lessonNumber, date, subgroupSel);
-    const currentSubject = existing?.subject || foundLesson?.subject || state.schedule?.subject || '';
-    const rec = getRecommendedLesson(group, lessonNumber, date, { subgroup: subgroupSel, subject: currentSubject });
-    const program = findProgram(state.curriculumPrograms, group);
-    const selectedLesson = program?.lessons?.find(l => (l.text || l.topic) === topic);
-    const entryType = selectedLesson?.type || (rec?.text === topic ? rec.type : null) || existing?.type || 'other';
-    const courseLessonNumber = rec?.text === topic ? rec.number : selectedLesson
-      ? program.lessons.filter(l => l.type === selectedLesson.type).indexOf(selectedLesson) + 1 : existing?.courseLessonNumber ?? null;
-
-    const latest = (state.journalEntries || []).find(entry => entry.id === existing?.id);
-    const reconciled = mergeJournalEntry({ ...existing, attendance: captureJournalMarks() }, latest, existing, true);
-    if (reconciled.fields.length) archiveJournalConflicts([{ id: existing.id, local: reconciled.entry,
-      remote: latest, fields: reconciled.fields, paths: reconciled.paths }]);
-    const attendance = reconciled.entry.attendance;
-
-    const subg = subgroupVal ? `_sub${subgroupVal}` : '';
-
-    let entryId = existing?.id || `${group}${subg}_${date}_${lessonNumber}_${encodeURIComponent(currentTeacher)}`;
-
-    const entry = {
-      ...existing,
-      id: entryId,
-      date,
-      dateFormatted: existing?.dateFormatted || date,
-      group,
-      subgroup: subgroupVal,
-      teacher: currentTeacher,
-      subject: currentSubject,
-      lessonNumber,
-      courseLessonNumber,
-      type: entryType,
-      topic,
-      notes,
-      attendance,
-    };
-
-    const saved = JSON.parse(localStorage.getItem('pwa_journal') || '[]');
-    const idx = saved.findIndex((e) => e.id === entry.id);
-    if (idx !== -1) saved[idx] = entry;
-    else saved.push(entry);
-    try {
-      // Persist intent before any request so a tab close cannot lose an in-flight edit.
-      ensureJournalRecovery();
-      enqueueJournalEntry(entry);
-      clearJournalTombstone(entry.id);
-      localStorage.setItem('pwa_journal', JSON.stringify(saved));
-    } catch (error) {
-      alert('Не удалось сохранить занятие на устройстве. Освободите место и повторите сохранение.');
-      return;
-    }
-    state.journalEntries = saved;
-    markJournalClean();
-    void flushSyncQueue();
-
-    // Сохраняем форму в режиме редактирования с обновленными данными
-    loadEntryToForm(entry);
-
-    alert(`✅ Занятие (${currentTeacher}) сохранено на устройстве. Статус отправки — в индикаторе синхронизации.`);
-    renderJournalHistory();
-    renderJournalStats(group);
+    await saveCurrentJournalEntry({ silent: false });
   });
+}
+
+export async function saveCurrentJournalEntry({ silent = false } = {}) {
+  const groupSel = document.getElementById('journalGroupSelect');
+  const lessonSel = document.getElementById('journalLessonNumSelect');
+  const topicInput = document.getElementById('journalTopicInput');
+  const subgSel = document.getElementById('journalSubgroupSelect');
+  const dateInput = document.getElementById('journalDateInput');
+
+  const group = groupSel?.value;
+  if (!group?.trim()) {
+    if (!silent) alert('Выберите группу перед сохранением.');
+    return { saved: false, reason: 'missing-group' };
+  }
+  if (state.isGuestMode) {
+    if (!silent) alert('Для изменения отметок войдите как преподаватель.');
+    return { saved: false, reason: 'guest' };
+  }
+  const lessonNumber = Number(lessonSel?.value || 1);
+  const date = dateInput?.value || new Date().toISOString().split('T')[0];
+  const topic = topicInput?.value || 'Практическое занятие';
+  const notes = document.getElementById('journalNotesInput')?.value || '';
+
+  const currentTeacher = state.currentTeacher || 'Преподаватель';
+  const subgroupSel = subgSel?.value;
+  const loaded = getJournalDraft().entry;
+  const selectedSubgroup = (subgroupSel === '1' || subgroupSel === '2') ? Number(subgroupSel) : null;
+  const subgroupVal = loaded ? Number(loaded.subgroup) || null : selectedSubgroup;
+  const foundLesson = scheduleOnDate(state, date).find(l => normalizeGroup(l.group) === normalizeGroup(group)
+    && Number(l.lessonNumber) === lessonNumber
+    && (Number(l.subgroup) || null) === subgroupVal);
+  const existing = loaded || boundJournalEntry(group, lessonNumber, date, subgroupSel) || findExistingJournalEntry(group, lessonNumber, date, subgroupSel);
+  const currentSubject = existing?.subject || foundLesson?.subject || state.schedule?.subject || '';
+  const rec = getRecommendedLesson(group, lessonNumber, date, { subgroup: subgroupSel, subject: currentSubject });
+  const program = findProgram(state.curriculumPrograms, group);
+  const selectedLesson = program?.lessons?.find(l => (l.text || l.topic) === topic);
+  const entryType = selectedLesson?.type || (rec?.text === topic ? rec.type : null) || existing?.type || 'other';
+  const courseLessonNumber = rec?.text === topic ? rec.number : selectedLesson
+    ? program.lessons.filter(l => l.type === selectedLesson.type).indexOf(selectedLesson) + 1 : existing?.courseLessonNumber ?? null;
+
+  const latest = (state.journalEntries || []).find(entry => entry.id === existing?.id);
+  const reconciled = mergeJournalEntry({ ...existing, attendance: captureJournalMarks() }, latest, existing, true);
+  if (reconciled.fields.length) archiveJournalConflicts([{ id: existing.id, local: reconciled.entry,
+    remote: latest, fields: reconciled.fields, paths: reconciled.paths }]);
+  const attendance = reconciled.entry.attendance;
+
+  const subg = subgroupVal ? `_sub${subgroupVal}` : '';
+  const entryId = existing?.id || `${group}${subg}_${date}_${lessonNumber}_${encodeURIComponent(currentTeacher)}`;
+
+  const entry = {
+    ...existing,
+    id: entryId,
+    date,
+    dateFormatted: existing?.dateFormatted || date,
+    group,
+    subgroup: subgroupVal,
+    teacher: currentTeacher,
+    subject: currentSubject,
+    lessonNumber,
+    courseLessonNumber,
+    type: entryType,
+    topic,
+    notes,
+    attendance,
+  };
+
+  const saved = JSON.parse(localStorage.getItem('pwa_journal') || '[]');
+  const idx = saved.findIndex((e) => e.id === entry.id);
+  if (idx !== -1) saved[idx] = entry;
+  else saved.push(entry);
+  try {
+    // Persist intent before any request so a tab close cannot lose an in-flight edit.
+    ensureJournalRecovery();
+    enqueueJournalEntry(entry);
+    clearJournalTombstone(entry.id);
+    localStorage.setItem('pwa_journal', JSON.stringify(saved));
+  } catch (error) {
+    if (!silent) alert('Не удалось сохранить занятие на устройстве. Освободите место и повторите сохранение.');
+    return { saved: false, reason: 'storage' };
+  }
+  state.journalEntries = saved;
+  markJournalClean();
+  void flushSyncQueue();
+
+  // Сохраняем форму в режиме редактирования с обновленными данными
+  loadEntryToForm(entry);
+  renderJournalHistory();
+  renderJournalStats(group);
+
+  if (!silent) {
+    alert(`✅ Занятие (${currentTeacher}) сохранено на устройстве. Статус отправки — в индикаторе синхронизации.`);
+  }
+  return { saved: true, entry };
 }

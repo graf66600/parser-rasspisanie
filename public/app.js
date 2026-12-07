@@ -3,7 +3,8 @@
 // ==========================================================================
 import { state, initLocalState, loadSchedule, loadTeachers, loadStudents, loadCurriculum, populateGroupSelects, updateHeaderStatus, formatLocalDate, PWA_VERSION, clearPwaCacheAndReload } from './js/state.js';
 import { renderSchedule, setupDayFilterButtons, renderBells } from './js/scheduleView.js';
-import { updateJournalStudents, autoFillTopicForGroup, loadJournalHistory, setupJournalListeners, loadEntryToForm, findExistingJournalEntry, renderJournalHistory } from './js/journalView.js';
+import { updateJournalStudents, autoFillTopicForGroup, loadJournalHistory, setupJournalListeners, loadEntryToForm, findExistingJournalEntry, renderJournalHistory, saveCurrentJournalEntry } from './js/journalView.js';
+import { hasUnsavedJournalMarks } from './js/journalDraft.js';
 import { renderManageStudents, setupStudentsListeners } from './js/studentsView.js';
 import { setupUploadListeners } from './js/uploadView.js';
 import { openJournalSummary, setupSummaryListeners } from './js/journalSummaryView.js';
@@ -204,6 +205,9 @@ async function initApp() {
   window.addEventListener('pwa_sync_updated', renderJournalHistory);
   window.addEventListener('pwa_journal_updated', renderJournalHistory);
   window.addEventListener('pwa_journal_refresh', async () => {
+    if (!state.isGuestMode && hasUnsavedJournalMarks()) {
+      await saveCurrentJournalEntry({ silent: true });
+    }
     await flushSyncQueue();
     await loadJournalHistory();
   });
@@ -232,7 +236,10 @@ async function initApp() {
   });
 
 
-  document.getElementById('openSummaryModalBtn')?.addEventListener('click', () => {
+  document.getElementById('openSummaryModalBtn')?.addEventListener('click', async () => {
+    if (!state.isGuestMode && hasUnsavedJournalMarks()) {
+      await saveCurrentJournalEntry({ silent: true });
+    }
     const currentGroup = document.getElementById('journalGroupSelect')?.value || '51ф';
     openJournalSummary(currentGroup);
   });

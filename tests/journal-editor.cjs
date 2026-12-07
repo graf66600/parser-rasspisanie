@@ -79,3 +79,16 @@ test('full-name spacing aliases preserve original mark keys without surname gues
   assert.equal(saved[' Иванов  Иван '].comment, 'note');
   assert.equal(saved[' Иванов  Иван '].grade, '4');
 });
+
+test('unsaved mark edits flag tracks explicit attendance/grade edits and resets on context or save', async () => {
+  const app = await setup();
+  app.api.resetJournalDraft();
+  assert.equal(app.api.hasUnsavedJournalMarks(), false);
+  app.api.markJournalMarksEdited();
+  assert.equal(app.api.hasUnsavedJournalMarks(), true);
+  app.api.resetJournalDraft(lesson({ A: { grade: '5' } }));
+  assert.equal(app.api.hasUnsavedJournalMarks(), false);
+  app.api.markJournalMarksEdited();
+  app.values.journalDateInput = '2026-11-13';
+  assert.equal(app.api.hasUnsavedJournalMarks(), false);
+});
