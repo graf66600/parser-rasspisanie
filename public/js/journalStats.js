@@ -59,7 +59,7 @@ function renderStatsContent(group, subgroup, hasSubgroups = false) {
 
   if (!stats.totalLessons || (hasSubgroups && !subgroup)) {
     const foundLesson = state.schedule?.lessons?.find((l) => l.group === group);
-    const subjName = foundLesson?.subject || 'Учебная дисциплина';
+    const subjName = foundLesson?.subject || stats.programTitle;
     return `
       <div class="stats-card">
         <div class="stats-header">

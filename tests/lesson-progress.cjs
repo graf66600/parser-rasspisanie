@@ -333,3 +333,32 @@ test('summary retains past schedule weeks and replaces a scheduled column with s
   assert.equal((summary.innerHTML.match(/ · план/g) || []).length, 1);
   assert.match(summary.innerHTML, /grade-5/);
 });
+
+test('placeholder subject "Учебная дисциплина" and group curriculum titles remain in summary and stats', async () => {
+  const state = fixture();
+  state.studentsByGroup = { '11ф': ['Студент 1'], '31фм': ['Студент 2'], '51ф': ['Студент 3'] };
+  state.schedule = { teacher: 'Трипольский', subject: 'Информатика', lessons: [{ group: '11ф', subject: 'Информатика', subgroup: 2 }] };
+  state.journalEntries = [
+    entry({ id: '11f-placeholder', group: '11ф', subgroup: 2, date: '2026-12-03', subject: 'Учебная дисциплина', type: 'other', attendance: { 'Студент 1': { grade: '5' } } }),
+    entry({ id: '31fm-placeholder', group: '31фм', subgroup: null, date: '2026-11-15', subject: 'Учебная дисциплина', type: 'other', attendance: { 'Студент 2': { grade: '4' } } }),
+    entry({ id: '31fm-curriculum', group: '31фм', subgroup: 1, date: '2026-11-19', subject: 'Информационные технологии в профессиональной деятельности', type: 'practice', attendance: { 'Студент 2': { grade: '5' } } }),
+    entry({ id: '51f-curriculum', group: '51ф', subgroup: null, date: '2026-09-14', subject: 'МДК.06.01 Информационное обеспечение профессиональной деятельности', type: 'theory', attendance: { 'Студент 3': { grade: '5' } } }),
+    entry({ id: '51f-foreign', group: '51ф', subgroup: null, date: '2026-09-15', subject: 'Химия', type: 'theory', attendance: { 'Студент 3': { grade: '2' } } }),
+  ];
+  const summary = {};
+  const api = await load(state, { getElementById: id => ({ summaryTableContainer: summary,
+    journalDateInput: { value: '2026-12-07' } })[id] });
+
+  api.renderSummaryTable('11ф');
+  assert.match(summary.innerHTML, /Занятий:<\/span> <b>1<\/b>/);
+  assert.match(summary.innerHTML, /grade-5/);
+
+  api.renderSummaryTable('31фм');
+  assert.match(summary.innerHTML, /Занятий:<\/span> <b>2<\/b>/);
+  assert.match(summary.innerHTML, /grade-4/);
+  assert.match(summary.innerHTML, /grade-5/);
+
+  api.renderSummaryTable('51ф');
+  assert.match(summary.innerHTML, /Занятий:<\/span> <b>1<\/b>/);
+  assert.doesNotMatch(summary.innerHTML, /grade-2/);
+});

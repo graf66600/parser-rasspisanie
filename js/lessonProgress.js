@@ -6,6 +6,7 @@ export const normalizeGroup = value => String(value || '').toLowerCase()
 export const normalizeTeacher = value => String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
 export const normalizeSubgroup = value => value && value !== 'all' ? String(value) : '';
 export const normalizeSubject = value => String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+export const isPlaceholderSubject = value => normalizeSubject(value) === 'учебная дисциплина';
 export const isParserTestGroup = value => normalizeGroup(value) === 'тест99ф';
 
 export function uniqueGroupNames(names) {
@@ -44,9 +45,12 @@ export function lessonType(entry, program) {
 
 export function scopedEntries(state, group, subject) {
   const teacher = normalizeTeacher(state.currentTeacher || state.schedule?.teacher);
+  const program = findProgram(state.curriculumPrograms, group);
   return (state.journalEntries || []).filter(e => normalizeGroup(e.group) === normalizeGroup(group)
     && teacher && normalizeTeacher(e.teacher) === teacher
-    && (!subject || normalizeSubject(e.subject) === normalizeSubject(subject)));
+    && (!subject || !e.subject || isPlaceholderSubject(e.subject)
+      || normalizeSubject(e.subject) === normalizeSubject(subject)
+      || (programMatchesSubject(program, subject) && programMatchesSubject(program, e.subject))));
 }
 
 export function matchesJournalTeacher(entry, teacher) {
@@ -72,13 +76,19 @@ export function journalReport(state, group, subgroup, date = new Date().toLocale
   const semester = semesterForDate(date);
   const year = date.slice(0, 4);
   const [from, to] = semester === 1 ? ['09-01', '12-31'] : ['01-01', '08-31'];
-  const subject = state.schedule?.lessons?.find(l => normalizeGroup(l.group) === normalizeGroup(group))?.subject || state.schedule?.subject;
+  const scheduledSubject = state.schedule?.lessons?.find(l => normalizeGroup(l.group) === normalizeGroup(group))?.subject;
+  const fallbackSubject = state.schedule?.subject
+    || state.schedule?.lessons?.find(l => l.subject && !isPlaceholderSubject(l.subject))?.subject;
+  const subject = (!isPlaceholderSubject(scheduledSubject) && scheduledSubject)
+    || (!isPlaceholderSubject(fallbackSubject) && fallbackSubject) || '';
   const candidate = findProgram(state.curriculumPrograms, group);
-  const program = programMatchesSubject(candidate, subject) ? candidate : null;
+  const program = !subject || programMatchesSubject(candidate, subject) ? candidate : null;
   const onlySubgroup = solePracticeSubgroup(state, group);
   const entries = uniqueEntries(journalGroupEntries(state, group)).filter(entry => {
     if (entry.date < year + '-' + from || entry.date > year + '-' + to) return false;
-    if (subject && entry.subject && normalizeSubject(entry.subject) !== normalizeSubject(subject)) return false;
+    const entrySubject = !isPlaceholderSubject(entry.subject) ? entry.subject : '';
+    if (subject && entrySubject && normalizeSubject(entrySubject) !== normalizeSubject(subject)
+      && !(program && programMatchesSubject(program, entrySubject))) return false;
     const recorded = normalizeSubgroup(entry.subgroup);
     return subgroup === null || recorded === subgroup
       || (!recorded && (subgroup === onlySubgroup || lessonType(entry, program) === 'theory'));
@@ -98,9 +108,10 @@ export function countJournalTypes(entries, program) {
 
 export function uniqueEntries(entries) {
   return combineLessonCopies(entries, entry => {
+    const subject = !isPlaceholderSubject(entry.subject) ? entry.subject : '';
     // An unknown subject/teacher is not enough evidence to merge distinct records.
-    if (!entry.subject || !entry.teacher || !entry.date || !entry.group || !entry.lessonNumber) return `id:${entry.id}`;
-    return [entry.date, Number(entry.lessonNumber), normalizeTeacher(entry.teacher), normalizeSubject(entry.subject),
+    if (!subject || !entry.teacher || !entry.date || !entry.group || !entry.lessonNumber) return `id:${entry.id}`;
+    return [entry.date, Number(entry.lessonNumber), normalizeTeacher(entry.teacher), normalizeSubject(subject),
       normalizeGroup(entry.group), normalizeSubgroup(entry.subgroup)].join('|');
   });
 }

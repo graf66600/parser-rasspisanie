@@ -78,7 +78,7 @@ export async function pushJournalEntryToCloud(entry, isCurrent = () => true) {
       group_name: entry.group,
       teacher_name: entry.teacher || state.currentTeacher || 'Преподаватель',
       lesson_number: Number(entry.lessonNumber),
-      subject: entry.subject || 'Учебная дисциплина',
+      subject: entry.subject ?? '',
       start_time: entry.startTime || '08:00',
       end_time: entry.endTime || '09:20',
       classroom: entry.classroom || '',

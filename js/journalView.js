@@ -1,7 +1,7 @@
 // ==========================================================================
 // JOURNAL VIEW: LESSON ENTRY, TOPIC AUTOFILL & FORM LOGIC
 // ==========================================================================
-import { scheduleOnDate, findProgram, solePracticeSubgroup, normalizeGroup } from './lessonProgress.js';
+import { scheduleOnDate, findProgram, solePracticeSubgroup, normalizeGroup, isPlaceholderSubject, programMatchesSubject } from './lessonProgress.js';
 import { state } from './state.js';
 import {
   getRecommendedLesson,
@@ -199,13 +199,17 @@ export async function saveCurrentJournalEntry({ silent = false } = {}) {
   const loaded = getJournalDraft().entry;
   const selectedSubgroup = (subgroupSel === '1' || subgroupSel === '2') ? Number(subgroupSel) : null;
   const subgroupVal = loaded ? Number(loaded.subgroup) || null : selectedSubgroup;
-  const foundLesson = scheduleOnDate(state, date).find(l => normalizeGroup(l.group) === normalizeGroup(group)
-    && Number(l.lessonNumber) === lessonNumber
-    && (Number(l.subgroup) || null) === subgroupVal);
+  const dayLessons = scheduleOnDate(state, date).filter(l => normalizeGroup(l.group) === normalizeGroup(group)
+    && Number(l.lessonNumber) === lessonNumber);
+  const foundLesson = dayLessons.find(l => (Number(l.subgroup) || null) === subgroupVal) || dayLessons[0];
   const existing = loaded || boundJournalEntry(group, lessonNumber, date, subgroupSel) || findExistingJournalEntry(group, lessonNumber, date, subgroupSel);
-  const currentSubject = existing?.subject || foundLesson?.subject || state.schedule?.subject || '';
-  const rec = getRecommendedLesson(group, lessonNumber, date, { subgroup: subgroupSel, subject: currentSubject });
   const program = findProgram(state.curriculumPrograms, group);
+  const existingSubject = existing?.subject && !isPlaceholderSubject(existing.subject) ? existing.subject : '';
+  const scheduleSubject = foundLesson?.subject && !isPlaceholderSubject(foundLesson.subject) ? foundLesson.subject : '';
+  const rootSubject = state.schedule?.subject && !isPlaceholderSubject(state.schedule.subject) ? state.schedule.subject : '';
+  const programSubject = program && (!rootSubject || programMatchesSubject(program, rootSubject)) ? program.title : '';
+  const currentSubject = existingSubject || scheduleSubject || programSubject || rootSubject || '';
+  const rec = getRecommendedLesson(group, lessonNumber, date, { subgroup: subgroupSel, subject: currentSubject });
   const selectedLesson = program?.lessons?.find(l => (l.text || l.topic) === topic);
   const entryType = selectedLesson?.type || (rec?.text === topic ? rec.type : null) || existing?.type || 'other';
   const courseLessonNumber = rec?.text === topic ? rec.number : selectedLesson

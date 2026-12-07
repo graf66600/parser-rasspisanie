@@ -143,6 +143,11 @@ export function renderSummaryTable(group) {
   }).join('');
 
   const program = reportForGroup(group).program;
+  const subEl = document.querySelector?.('.summary-header-sub');
+  if (subEl) {
+    const scheduledSubj = state.schedule?.lessons?.find(l => normalizeGroup(l.group) === normalizeGroup(group))?.subject;
+    subEl.textContent = `Преподаватель: ${state.currentTeacher || 'Все преподаватели'} • ${program?.title || scheduledSubj || state.schedule?.subject || 'Учебная дисциплина'}`;
+  }
   const counts = countJournalTypes(entries.filter(entry => !entry.scheduleOnly), program);
   const scheduledCount = entries.filter(entry => entry.scheduleOnly).length;
 
@@ -213,8 +218,7 @@ export function openJournalSummary(group) {
   const currentTeacher = state.currentTeacher || 'Все преподаватели';
   const subEl = document.querySelector('.summary-header-sub');
   if (subEl) {
-    const subj = state.schedule?.subject || 'Учебная дисциплина';
-    subEl.textContent = `Преподаватель: ${currentTeacher} • ${subj}`;
+    subEl.textContent = `Преподаватель: ${currentTeacher} • ${state.schedule?.subject || 'Учебная дисциплина'}`;
   }
 
   const sel = document.getElementById('summaryGroupSelect');
@@ -270,6 +274,11 @@ export function exportSummaryToCsv(group) {
   }
 
   const program = reportForGroup(group).program;
+  const subEl = document.querySelector?.('.summary-header-sub');
+  if (subEl) {
+    const scheduledSubj = state.schedule?.lessons?.find(l => normalizeGroup(l.group) === normalizeGroup(group))?.subject;
+    subEl.textContent = `Преподаватель: ${state.currentTeacher || 'Все преподаватели'} • ${program?.title || scheduledSubj || state.schedule?.subject || 'Учебная дисциплина'}`;
+  }
   const header = ['№', 'ФИО Студента'];
   entries.forEach((e, idx) => {
     header.push(`${e.date ? formatScheduleDate(e.date) : `Урок_${idx + 1}`} (${shortTypes[lessonType(e, program)] || '—'}${e.scheduleOnly ? ', план' : ''})`);

@@ -240,3 +240,14 @@ test('failed manual sync exposes the reason and successful retry clears it', asy
   assert.equal(app.getSyncStatus().error, '');
   assert.equal(app.getSyncQueue().length, 0);
 });
+
+test('missing subject never writes placeholder "Учебная дисциплина" to cloud', async () => {
+  const sent = [];
+  const app = await setup({ fetch: async (_url, options) => {
+    sent.push(JSON.parse(options.body));
+    return { ok: true };
+  } });
+  await app.records.pushJournalEntryToCloud({ id: 'no-subj', date: '2026-12-07', group: '11ф', lessonNumber: 2 });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].subject, '');
+});
