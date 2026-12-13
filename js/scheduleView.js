@@ -2,7 +2,10 @@
 // SCHEDULE VIEW & BELLS RENDERING
 // ==========================================================================
 import { DAY_NAMES, state } from './state.js';
-import { formatLessonTime, scheduleDate, scheduleWeekday, scheduleCoversDate, shiftScheduleDate } from './scheduleDates.js';
+import {
+  formatLessonTime, formatScheduleDate, formatWeekPeriod, scheduleDate, scheduleWeek,
+  scheduleWeekday, scheduleCoversDate, shiftScheduleDate,
+} from './scheduleDates.js';
 import { getRecommendedLesson } from './topicHelper.js';
 import {
   getLessonOverride,
@@ -12,6 +15,27 @@ import {
 } from './bellsPresets.js';
 
 
+
+function renderCalendar(week, today) {
+  const period = document.getElementById('scheduleWeekPeriod');
+  if (!period) return;
+  period.textContent = state.schedule?.lessons ? formatWeekPeriod(week) : '';
+  document.querySelectorAll('.day-btn').forEach(btn => {
+    const day = btn.dataset.day;
+    const relative = day === 'today' || day === 'tomorrow';
+    const date = relative ? shiftScheduleDate(today, day === 'tomorrow' ? 1 : 0)
+      : week.weekStart && shiftScheduleDate(week.weekStart, Number(day) - 1);
+    const time = btn.querySelector('time');
+    btn.setAttribute('aria-pressed', String(day === String(state.activeDay)));
+    if (!date) {
+      time.textContent = '';
+      time.removeAttribute('datetime');
+      return;
+    }
+    time.dateTime = date;
+    time.textContent = relative ? formatScheduleDate(date, false) : date.slice(-2);
+  });
+}
 
 function formatLessonsCount(count) {
   if (count === 0) return '0 пар';
@@ -28,6 +52,9 @@ export function renderSchedule(onOpenJournal) {
 
   initBellsPreset();
   renderBellsPresetSelector('bellsPresetContainer', () => renderSchedule(onOpenJournal));
+  const today = scheduleDate();
+  const week = scheduleWeek(state.schedule);
+  renderCalendar(week, today);
 
   if (!state.schedule?.lessons) {
     container.innerHTML = `
@@ -50,13 +77,15 @@ export function renderSchedule(onOpenJournal) {
 
   const activeDay = state.activeDay || 'all';
   const relative = activeDay === 'today' || activeDay === 'tomorrow';
-  const date = scheduleDate(activeDay === 'tomorrow' ? 1 : 0);
+  const date = activeDay === 'tomorrow' ? shiftScheduleDate(today, 1) : today;
   const day = relative ? scheduleWeekday(date) : Number(activeDay);
   const titleEl = document.getElementById('scheduleDayTitle');
   const countEl = document.getElementById('scheduleTotalLessons');
   if (titleEl) titleEl.textContent = activeDay === 'all' ? 'Вся неделя' : (DAY_NAMES[day] || 'День');
 
-  if (relative && !scheduleCoversDate(state.schedule, date)) {
+  const weekStart = week.weekStart || shiftScheduleDate(date, 1 - scheduleWeekday(date));
+  const selectedDate = relative || activeDay === 'all' ? date : shiftScheduleDate(weekStart, day - 1);
+  if (activeDay !== 'all' && !scheduleCoversDate(week, selectedDate)) {
     if (countEl) countEl.textContent = '';
     container.innerHTML = '<div class="empty-state"><div class="empty-title">Расписание на эту дату не опубликовано</div></div>';
     return;
@@ -64,7 +93,6 @@ export function renderSchedule(onOpenJournal) {
 
   const filtered = activeDay === 'all' ? state.schedule.lessons
     : state.schedule.lessons.filter((lesson) => Number(lesson.dayOfWeek) === day);
-  const weekStart = state.schedule.weekStart || shiftScheduleDate(date, 1 - scheduleWeekday(date));
   if (countEl) {
     countEl.textContent = formatLessonsCount(filtered.length);
   }
@@ -222,10 +250,17 @@ export function renderSchedule(onOpenJournal) {
 }
 
 export function setupDayFilterButtons(onDayChanged) {
+  let today = scheduleDate();
+  const refreshDay = () => {
+    const current = scheduleDate();
+    if (current === today) return;
+    today = current;
+    onDayChanged?.();
+  };
+  document.addEventListener('visibilitychange', refreshDay);
+  setInterval(refreshDay, 60000);
   document.querySelectorAll('.day-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.day-btn').forEach((b) => b.classList.remove('bg-blue-600'));
-      btn.classList.add('bg-blue-600');
       state.activeDay = btn.getAttribute('data-day');
       if (typeof onDayChanged === 'function') onDayChanged();
     });

@@ -2,7 +2,7 @@
 // STATE MANAGEMENT & DATA LOADERS
 // ==========================================================================
 import { PWA_VERSION, isStaticHost, safeFetchJson, clearPwaCacheAndReload, compareGroupNames } from './cacheHelper.js';
-import { scheduleDate, scheduleWeekday, scheduleCoversDate } from './scheduleDates.js';
+import { scheduleDate, scheduleWeek, scheduleWeekday, scheduleCoversDate } from './scheduleDates.js';
 import { rememberScheduleWeek } from './scheduleArchive.js';
 import { loadPublishedScheduleMetadata } from './scheduleFreshness.js';
 import { fetchRemoteStudents, fetchRemoteScheduleData } from './supabaseSync.js';
@@ -70,7 +70,7 @@ export function updateHeaderStatus() {
   }
 
   const today = scheduleDate();
-  if (!scheduleCoversDate(state.schedule, today)) {
+  if (!scheduleCoversDate(scheduleWeek(state.schedule), today)) {
     statusEl.textContent = 'Расписание на сегодня не опубликовано';
     return;
   }

@@ -56,6 +56,10 @@
   flex-wrap: wrap;
 }
 
+.schedule-notif-bar > :first-child { flex-basis: 240px; }
+.schedule-notif-bar > :last-child { margin-left: auto; }
+.schedule-notif-bar :is(button, select) { min-height: 36px; }
+
 .notif-toggle-pill {
   padding: 5px 12px;
   border-radius: 20px;

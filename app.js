@@ -175,7 +175,10 @@ async function initApp() {
   loadJournalHistory();
 
   // 2. Инициализация обработчиков UI
-  setupDayFilterButtons(() => renderSchedule(onOpenLessonInJournal));
+  setupDayFilterButtons(() => {
+    updateHeaderStatus();
+    renderSchedule(onOpenLessonInJournal);
+  });
   setupNotifications();
   setupJournalListeners();
   setupSummaryListeners();

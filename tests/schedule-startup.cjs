@@ -251,3 +251,38 @@ test('the schedule shows a published exam start even when the bell schedule diff
   assert.match(cards[0].innerHTML, /Начало в 09:00/);
   assert.doesNotMatch(cards[0].innerHTML, /08:00|09:20/);
 });
+
+test('schedule calendar keeps Moscow shortcuts distinct from the published week', async () => {
+  const buttons = ['today', 'tomorrow', '1', '2', '3', '4', '5', '6'].map(day => ({
+    dataset: { day }, time: { removeAttribute() { delete this.dateTime; } },
+    querySelector() { return this.time; }, setAttribute(key, value) { this[key] = value; },
+  }));
+  const period = {};
+  const list = { appendChild() {} };
+  const document = {
+    getElementById: id => ({ scheduleLessonsList: list, scheduleWeekPeriod: period })[id],
+    querySelectorAll: selector => selector === '.day-btn' ? buttons : [],
+    createElement: () => ({}),
+  };
+  const state = { activeDay: 'today', schedule: { lessons: [], weekStart: '2026-12-14' } };
+  const view = await loadView('js/scheduleView.js', state, document, [], { now: '2026-12-12T21:03:00Z' });
+  view.renderSchedule();
+  assert.equal(period.textContent, '14–19 декабря 2026');
+  assert.deepEqual(buttons.map(b => b.time.textContent), ['13.12', '14.12', '14', '15', '16', '17', '18', '19']);
+  assert.match(list.innerHTML, /не опубликовано/);
+  state.activeDay = '6';
+  state.schedule.weekStart = '2026-12-28';
+  view.renderSchedule();
+  assert.equal(period.textContent, '28 декабря 2026 – 2 января 2027');
+  assert.equal(buttons[7].time.dateTime, '2027-01-02');
+  assert.equal(buttons[7]['aria-pressed'], 'true');
+  assert.equal(buttons[0]['aria-pressed'], 'false');
+  state.schedule = { lessons: [{ id: 'photo_20261130_11ф', dayOfWeek: 1 }] };
+  view.renderSchedule();
+  assert.equal(period.textContent, '30 ноября – 5 декабря 2026');
+  state.schedule = { lessons: [] };
+  view.renderSchedule();
+  assert.equal(period.textContent, 'Даты недели не указаны');
+  assert.equal(buttons[2].time.textContent, '');
+  assert.equal(buttons[2].time.dateTime, undefined);
+});

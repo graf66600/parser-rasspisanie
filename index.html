@@ -16,8 +16,9 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="stylesheet" href="./styles.css?v=49">
   <link rel="stylesheet" href="./css/base.css?v=49">
-  <link rel="stylesheet" href="./css/schedule.css?v=49">
-  <link rel="stylesheet" href="./css/notifications.css?v=49">
+  <link rel="stylesheet" href="./css/schedule.css?v=83">
+  <link rel="stylesheet" href="./css/scheduleCalendar.css?v=83">
+  <link rel="stylesheet" href="./css/notifications.css?v=83">
   <link rel="stylesheet" href="./css/journal.css?v=49">
   <link rel="stylesheet" href="./css/journalStats.css?v=49">
   <link rel="stylesheet" href="./css/attendance.css?v=49">
@@ -99,7 +100,7 @@
             👨‍🏫
           </div>
           <div class="min-w-0 flex-1 pr-1">
-            <div class="flex items-center gap-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
               <span class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Преподаватель</span>
               <span id="selectedTeacherSubtitle" class="text-[10px] font-semibold text-blue-400 bg-blue-500/15 px-1.5 py-0.5 rounded-full border border-blue-500/25">Информатика</span>
             </div>
@@ -113,15 +114,16 @@
         </button>
       </div>
 
-      <div class="flex items-center gap-1.5 overflow-x-auto py-1 no-scrollbar">
-        <button data-day="today" class="day-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-blue-600 text-white whitespace-nowrap shadow-sm transition">Сегодня</button>
-        <button data-day="tomorrow" class="day-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white whitespace-nowrap transition">Завтра</button>
-        <button data-day="1" class="day-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white whitespace-nowrap transition">Пн</button>
-        <button data-day="2" class="day-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white whitespace-nowrap transition">Вт</button>
-        <button data-day="3" class="day-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white whitespace-nowrap transition">Ср</button>
-        <button data-day="4" class="day-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white whitespace-nowrap transition">Чт</button>
-        <button data-day="5" class="day-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white whitespace-nowrap transition">Пт</button>
-        <button data-day="6" class="day-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white whitespace-nowrap transition">Сб</button>
+      <div class="schedule-calendar" role="group" aria-label="Выбор дня расписания">
+        <h2 id="scheduleWeekPeriod" aria-live="polite"></h2>
+        <button type="button" data-day="today" class="day-btn day-relative">Сегодня <time></time></button>
+        <button type="button" data-day="tomorrow" class="day-btn day-relative">Завтра <time></time></button>
+        <button type="button" data-day="1" class="day-btn">Пн <time></time></button>
+        <button type="button" data-day="2" class="day-btn">Вт <time></time></button>
+        <button type="button" data-day="3" class="day-btn">Ср <time></time></button>
+        <button type="button" data-day="4" class="day-btn">Чт <time></time></button>
+        <button type="button" data-day="5" class="day-btn">Пт <time></time></button>
+        <button type="button" data-day="6" class="day-btn">Сб <time></time></button>
       </div>
 
       <!-- Панель уведомлений и напоминаний -->
@@ -632,6 +634,6 @@
     </nav>
   </div>
 
-  <script type="module" src="./app.js?v=50"></script>
+  <script type="module" src="./app.js?v=83"></script>
 </body>
 </html>

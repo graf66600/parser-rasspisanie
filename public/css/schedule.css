@@ -12,40 +12,6 @@
 }
 .overflow-x-auto::-webkit-scrollbar { display: none; }
 
-.day-btn {
-  padding: 7px 14px;
-  border-radius: 12px;
-  font-size: 12px;
-  font-weight: 600;
-  background: rgba(255, 255, 255, 0.05);
-  color: #94a3b8;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
-  user-select: none;
-  touch-action: manipulation;
-}
-
-.day-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.16);
-}
-
-.day-btn:active {
-  transform: scale(0.95);
-}
-
-.day-btn.bg-blue-600 {
-  background: linear-gradient(135deg, #2563eb, #3b82f6) !important;
-  color: #ffffff !important;
-  border-color: rgba(147, 197, 253, 0.35) !important;
-  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4);
-}
-
 /* КАРТОЧКА БАННЕРА ДНЯ */
 #dayInfoBanner {
   background: linear-gradient(135deg, #111827, #1e293b);
