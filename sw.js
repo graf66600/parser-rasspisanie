@@ -1,4 +1,4 @@
-const CACHE_NAME = 'schedule-pwa-v81';
+const CACHE_NAME = 'schedule-pwa-v82';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -39,6 +39,7 @@ const STATIC_ASSETS = [
   './js/journalEdit.js',
   './js/journalCard.js',
   './js/journalHistory.js',
+  './js/journalReportView.js',
   './js/journalSummaryView.js',
   './js/journalStats.js',
   './js/journalAttendance.js',

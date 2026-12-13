@@ -1,27 +1,35 @@
 import { teacherLoad } from './teachingLoad.js';
 import { state } from './state.js';
-import { findProgramForGroup } from './topicHelper.js';
-import { normalizeGroup, normalizeSubgroup, uniqueEntries,
-  lessonType, journalGroupEntries, journalReport, solePracticeSubgroup } from './lessonProgress.js';
+import { normalizeGroup, normalizeSubgroup, journalReport } from './lessonProgress.js';
+import { reportForGroup } from './journalReportView.js';
+import { scheduleDate } from './scheduleDates.js';
+import { escapeHtml } from './attendanceUtils.js';
 
-export function calculateGroupStats(group, subgroup = '', date = new Date().toLocaleDateString('sv-SE')) {
-  const { semester, program: prog, entries, counts } = journalReport(state, group, subgroup, date);
+export function calculateGroupStats(group, subgroup = '', date = scheduleDate()) {
+  return statsFromReport(group, journalReport(state, group, subgroup, date));
+}
+
+function statsFromReport(group, report) {
+  const { semester, subgroup, program: prog, entries, counts } = report;
   const load = teacherLoad(state.currentTeacher, group, semester);
-  const practiceOnly = load?.theoryHours === 0;
-  const lessons = (prog?.lessons || []).filter(l => !practiceOnly || l.type === 'practice');
+  const lessons = prog?.lessons || [];
   const theoryTotal = load ? load.theoryHours / 2 : lessons.filter(l => l.type === 'theory').length;
-  const practiceTotal = load ? load.practiceHours / 2 : lessons.filter(l => l.type === 'practice').length;
+  const multiplier = subgroup === null ? load?.practiceMultiplier || 1 : 1;
+  const practiceTotal = load ? load.practiceHours * multiplier / 2 : lessons.filter(l => l.type === 'practice').length;
   const theoryConducted = counts.theory;
   const practiceConducted = counts.practice;
   const totalLessons = theoryTotal + practiceTotal;
-  const totalConducted = theoryConducted + practiceConducted;
+  const totalConducted = entries.length;
   const theoryLeft = Math.max(0, theoryTotal - theoryConducted);
   const practiceLeft = Math.max(0, practiceTotal - practiceConducted);
-  return { group, subgroup, load, semester, topicsVerified: prog?.topicsVerified, programTitle: prog?.title || 'Учебная дисциплина',
-    totalLessons, totalConducted, totalLeft: theoryLeft + practiceLeft,
+  const scheduled = state.schedule?.lessons?.find(lesson => normalizeGroup(lesson.group) === normalizeGroup(group));
+  return { group, subgroup, load, semester, topicsVerified: prog?.topicsVerified,
+    programTitle: prog?.title || scheduled?.subject || state.schedule?.subject || 'Учебная дисциплина',
+    totalLessons, totalConducted, totalLeft: Math.max(0, totalLessons - totalConducted),
     theoryTotal, practiceTotal, theoryConducted, practiceConducted, theoryLeft, practiceLeft,
     percent: totalLessons ? Math.min(100, Math.round(totalConducted / totalLessons * 100)) : 0,
-    unknown: entries.length - totalConducted,
+    breakdownMatchesPlan: theoryConducted <= theoryTotal && practiceConducted <= practiceTotal && counts.other === 0,
+    unknown: entries.some(entry => !['theory', 'practice', 'exam'].includes(entry.type)),
   };
 }
 
@@ -34,114 +42,76 @@ export function renderJournalStats(group) {
     group = gSel?.value || '51ф';
   }
 
-  const selected = solePracticeSubgroup(state, group) || document.getElementById('journalSubgroupSelect')?.value;
+  const report = reportForGroup(group);
+  const { counts, entries, subgroup, date } = report;
   const subgroups = new Set([
     ...(state.schedule?.lessons || []).filter(l => normalizeGroup(l.group) === normalizeGroup(group)).map(l => normalizeSubgroup(l.subgroup)),
-    ...journalGroupEntries(state, group).map(e => normalizeSubgroup(e.subgroup)),
+    ...entries.map(e => normalizeSubgroup(e.subgroup)),
   ].filter(Boolean));
-  const scopes = selected && selected !== 'all' ? [selected] : subgroups.size ? [...subgroups].sort() : [''];
-  const entries = uniqueEntries(journalGroupEntries(state, group));
-  const program = findProgramForGroup(group);
-  const unassigned = entries.some(e => !normalizeSubgroup(e.subgroup) && lessonType(e, program) !== 'theory');
-  if ((!selected || selected === 'all') && subgroups.size && unassigned) scopes.unshift('');
-  const date = document.getElementById('journalDateInput')?.value || undefined;
-  const report = journalReport(state, group, selected && selected !== 'all' ? selected : null, date);
-  const { counts } = report;
+  const stats = statsFromReport(group, report);
+  const scope = subgroup ? `${subgroup} п/г` : 'Вся группа';
   const other = counts.other ? ` · Другие записи: ${counts.other}` : '';
-  container.innerHTML = `<div class="stats-card">Сводная по группе · Записей: ${report.entries.length} · Лекций: ${counts.theory} · Практик: ${counts.practice}${other}</div>`
-    + scopes.map(sub => renderStatsContent(group, sub, subgroups.size > 0)).join('');
-}
-
-function renderStatsContent(group, subgroup, hasSubgroups = false) {
-  const currentTeacher = state.currentTeacher || '';
-  const scopeLabel = subgroup ? ` • ${subgroup} п/г` : hasSubgroups ? ' • Без подгруппы' : '';
-  const stats = calculateGroupStats(group, subgroup, document.getElementById('journalDateInput')?.value || undefined);
-
-  if (!stats.totalLessons || (hasSubgroups && !subgroup)) {
-    const foundLesson = state.schedule?.lessons?.find((l) => l.group === group);
-    const subjName = foundLesson?.subject || stats.programTitle;
-    return `
-      <div class="stats-card">
-        <div class="stats-header">
-          <div class="stats-title-box">
-            <span class="stats-icon-badge">📊</span>
-            <div class="stats-title-text-wrap">
-              <h3 class="stats-main-title">Журнал: Гр. ${stats.group}${scopeLabel}</h3>
-              <p class="stats-sub-title">${subjName} • ${currentTeacher}</p>
-            </div>
-          </div>
-          <span class="stats-total-pill">Записано: ${stats.totalConducted} пар</span>
-        </div>
-        <div class="stats-grid">
-          <div class="stat-chip stat-chip-theory">
-            <div class="stat-chip-label">
-              <span>📖</span> <b>Лекции</b>
-            </div>
-            <div class="stat-chip-values">
-              <span class="stat-chip-done">${stats.theoryConducted}</span>
-            </div>
-          </div>
-          <div class="stat-chip stat-chip-practice">
-            <div class="stat-chip-label">
-              <span>💻</span> <b>Практики</b>
-            </div>
-            <div class="stat-chip-values">
-              <span class="stat-chip-done">${stats.practiceConducted}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
+  const details = [];
+  if (!subgroup && subgroups.size) {
+    for (const sub of [...subgroups].sort()) {
+      const part = calculateGroupStats(group, sub, date);
+      const target = part.practiceTotal ? ` из ${part.practiceTotal}` : '';
+      details.push(`${escapeHtml(sub)} п/г · Практик: ${part.practiceConducted}${target}`);
+    }
+    const unassigned = entries.filter(e => !normalizeSubgroup(e.subgroup) && e.type === 'practice').length;
+    if (unassigned) details.push(`Без подгруппы · Практик: ${unassigned}`);
   }
-
-  return `
-    <div class="stats-card">
-      <div class="stats-header">
-        <div class="stats-title-box">
-          <span class="stats-icon-badge">📊</span>
-          <div class="stats-title-text-wrap">
-            <h3 class="stats-main-title">Прогресс за ${stats.semester} семестр: Гр. ${stats.group}${scopeLabel}</h3>
-            <p class="stats-sub-title">${stats.programTitle} • ${stats.load ? `${stats.semester} семестр • План по ведомости нагрузки. Нагрузка преподавателя: ${stats.load.teacherHours} акад. ч.; практика: ${stats.load.practiceHours} ч. × ${stats.load.practiceMultiplier}.` : 'План нагрузки не подтверждён; оценка по списку тем.'} 1 пара = 2 акад. ч. ${stats.topicsVerified ? 'Темы сверены с рабочей программой.' : 'Список тем требует сверки с КТП.'} Журнал может быть неполным.${stats.unknown ? ` Не определён тип у ${stats.unknown} записей.` : ''}</p>
-          </div>
-        </div>
-        <span class="stats-total-pill">${stats.totalLessons} пар (${stats.totalLessons * 2}ч)</span>
-      </div>
-
-      <div class="stats-grid">
-        <div class="stat-chip stat-chip-theory">
-          <div class="stat-chip-label">
-            <span>📖</span> <b>Лекции</b>
-          </div>
-          <div class="stat-chip-values">
-            <span class="stat-chip-done">${stats.theoryConducted}</span>
-            <span class="stat-chip-divider">/</span>
-            <span class="stat-chip-total">${stats.theoryTotal} пар</span>
-          </div>
-          <div class="stat-chip-left">Не отражено в журнале: <b>${stats.theoryLeft}</b> (${stats.theoryLeft * 2}ч)</div>
-        </div>
-
-        <div class="stat-chip stat-chip-practice">
-          <div class="stat-chip-label">
-            <span>💻</span> <b>Практики</b>
-          </div>
-          <div class="stat-chip-values">
-            <span class="stat-chip-done">${stats.practiceConducted}</span>
-            <span class="stat-chip-divider">/</span>
-            <span class="stat-chip-total">${stats.practiceTotal} пар</span>
-          </div>
-          <div class="stat-chip-left">Не отражено в журнале: <b>${stats.practiceLeft}</b> (${stats.practiceLeft * 2}ч)</div>
-        </div>
-      </div>
-
-      <div class="stats-progress-box">
-        <div class="stats-progress-labels">
-          <span class="stats-progress-text">В журнале: <b>${stats.totalConducted} из ${stats.totalLessons} пар</b></span>
-          <span class="stats-progress-pct">${stats.percent}%</span>
-        </div>
-        <div class="stats-progress-track">
-          <div class="stats-progress-fill" style="width: ${stats.percent}%;"></div>
+  const breakdown = details.length ? `<div class="stats-sub-title">${details.join('<br>')}</div>` : '';
+  container.innerHTML = `<div class="stats-card">
+    <div class="stats-header">
+      <div class="stats-title-box">
+        <span class="stats-icon-badge">📊</span>
+        <div class="stats-title-text-wrap">
+          <h3 class="stats-main-title">${escapeHtml(group)} · ${escapeHtml(scope)} · ${report.semester} семестр</h3>
+          <p class="stats-sub-title">${escapeHtml(stats.programTitle)} · ${escapeHtml(state.currentTeacher)}</p>
         </div>
       </div>
     </div>
-  `;
+    <div class="stats-sub-title">Записей: ${entries.length} · Лекций: ${counts.theory} · Практик: ${counts.practice}${other}</div>
+    ${renderStatsContent(stats)}
+    ${breakdown}
+  </div>`;
+}
+
+function renderStatsContent(stats) {
+  const hasPlan = stats.totalLessons > 0;
+  const description = stats.load
+    ? `Нагрузка за семестр · ${stats.load.teacherHours} акад. ч. на преподавателя`
+    : 'План по списку тем';
+  const progress = hasPlan ? `
+    <div class="stats-progress-box">
+      <div class="stats-progress-labels">
+        <span class="stats-progress-text">В журнале <b>${stats.totalConducted} из ${stats.totalLessons} пар</b></span>
+        <span class="stats-progress-pct">${stats.percent}%</span>
+      </div>
+      <div class="stats-progress-track">
+        <div class="stats-progress-fill" style="width: ${stats.percent}%;"></div>
+      </div>
+      ${stats.breakdownMatchesPlan ? '' : `<div class="stats-sub-title">До плана по общему числу пар осталось ${stats.totalLeft}</div>`}
+      <div class="stats-sub-title">${description}</div>
+    </div>` : '';
+  const note = stats.unknown ? '<div class="stats-sub-title">В общем числе учтены и записи без определённого типа.</div>' : '';
+  return `
+    <div class="stats-grid">
+      ${renderChip('theory', '📖', 'Лекции', stats.theoryConducted, stats.theoryTotal, stats.theoryLeft)}
+      ${renderChip('practice', '💻', 'Практики', stats.practiceConducted, stats.practiceTotal, stats.practiceLeft)}
+    </div>
+    ${progress}${note}`;
+
+  function renderChip(type, icon, label, count, target, left) {
+    const plan = hasPlan ? `<span class="stat-chip-total">из ${target} пар</span>` : '';
+    const remaining = target && stats.breakdownMatchesPlan
+      ? `<div class="stat-chip-left">Осталось по плану <b>${left}</b></div>` : '';
+    return `
+      <div class="stat-chip stat-chip-${type}">
+        <div class="stat-chip-label"><span>${icon}</span> <b>${label}</b></div>
+        <div class="stat-chip-values"><span class="stat-chip-done">${count}</span>${plan}</div>
+        ${remaining}
+      </div>`;
+  }
 }

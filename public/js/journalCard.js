@@ -1,3 +1,6 @@
+import { state } from './state.js';
+import { findProgram, lessonType } from './lessonProgress.js';
+
 // ==========================================================================
 // JOURNAL CARD: RENDER INDIVIDUAL LESSON RECORD IN HISTORY
 // ==========================================================================
@@ -13,9 +16,9 @@ export function createHistoryCardElement(entry, { onDelete, onEdit }) {
   const card = document.createElement('div');
   card.className = 'history-card';
 
-  const isTheory = entry.type === 'theory' || (entry.topic && (entry.topic.toLowerCase().includes('лекци') || entry.topic.toLowerCase().includes('теори')));
-  const typeLabel = isTheory ? 'Лекция' : entry.type === 'practice' ? 'Практика' : 'Тип не указан';
-  const typeClass = isTheory ? 'badge-theory' : 'badge-practice';
+  const type = lessonType(entry, findProgram(state.curriculumPrograms, entry.group), state.currentTeacher);
+  const typeLabel = { theory: 'Лекция', practice: 'Практика', exam: 'Экзамен' }[type] || 'Тип не указан';
+  const typeClass = type === 'theory' ? 'badge-theory' : 'badge-practice';
 
   const attendance = entry.attendance || {};
   const attendKeys = Object.keys(attendance);

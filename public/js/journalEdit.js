@@ -4,6 +4,7 @@
 import { state } from './state.js';
 import { updateJournalStudents } from './journalAttendance.js';
 import { autoFillTopicForGroup } from './journalView.js';
+import { renderJournalStats } from './journalStats.js';
 import { resetJournalDraft, boundJournalEntry } from './journalDraft.js';
 import { normalizeGroup, normalizeSubgroup, matchesJournalTeacher, matchingGroupOption } from './lessonProgress.js';
 
@@ -55,6 +56,7 @@ export function loadEntryToForm(entry) {
 
   resetJournalDraft(entry);
   updateJournalStudents();
+  renderJournalStats(entry.group);
 
   showEditModeNotice(entry);
   window.scrollTo({ top: 0, behavior: 'smooth' });

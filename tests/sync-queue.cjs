@@ -34,6 +34,13 @@ async function setup({ fetch = async () => ({ ok: true }), staticHost = true, in
   return { ...queue.namespace, records, persistence, storage, context };
 }
 
+test('cloud records without a lesson type leave the saved classification intact', async () => {
+  const { records } = await setup();
+  const legacy = records.journalRowToEntry({ id: 'old', type: null });
+  assert.equal(Object.hasOwn(legacy, 'type'), false);
+  assert.equal(records.journalRowToEntry({ type: 'theory' }).type, 'theory');
+});
+
 test('locked cloud calls keep queued journal edits and do not send anonymous requests', async () => {
   const app = await setup({ signedIn: false, fetch: async () => { assert.fail('unexpected cloud write'); } });
   app.enqueueJournalEntry({ id: 'a' });

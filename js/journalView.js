@@ -1,7 +1,7 @@
 // ==========================================================================
 // JOURNAL VIEW: LESSON ENTRY, TOPIC AUTOFILL & FORM LOGIC
 // ==========================================================================
-import { scheduleOnDate, findProgram, solePracticeSubgroup, normalizeGroup, isPlaceholderSubject, programMatchesSubject } from './lessonProgress.js';
+import { scheduleOnDate, findProgram, lessonType, solePracticeSubgroup, normalizeGroup, isPlaceholderSubject, programMatchesSubject } from './lessonProgress.js';
 import { state } from './state.js';
 import {
   getRecommendedLesson,
@@ -99,7 +99,6 @@ export function setupJournalListeners() {
       updateJournalStudents();
       autoFillTopicForGroup(group, lesson);
     }
-    renderJournalStats(group);
   }
 
   groupSel?.addEventListener('change', () => {
@@ -211,7 +210,8 @@ export async function saveCurrentJournalEntry({ silent = false } = {}) {
   const currentSubject = existingSubject || scheduleSubject || programSubject || rootSubject || '';
   const rec = getRecommendedLesson(group, lessonNumber, date, { subgroup: subgroupSel, subject: currentSubject });
   const selectedLesson = program?.lessons?.find(l => (l.text || l.topic) === topic);
-  const entryType = selectedLesson?.type || (rec?.text === topic ? rec.type : null) || existing?.type || 'other';
+  const entryType = selectedLesson?.type || (rec?.text === topic ? rec.type : null) || existing?.type
+    || lessonType({ group, date, topic, subject: currentSubject }, program, currentTeacher) || 'other';
   const courseLessonNumber = rec?.text === topic ? rec.number : selectedLesson
     ? program.lessons.filter(l => l.type === selectedLesson.type).indexOf(selectedLesson) + 1 : existing?.courseLessonNumber ?? null;
 
@@ -262,7 +262,6 @@ export async function saveCurrentJournalEntry({ silent = false } = {}) {
   // Сохраняем форму в режиме редактирования с обновленными данными
   loadEntryToForm(entry);
   renderJournalHistory();
-  renderJournalStats(group);
 
   if (!silent) {
     alert(`✅ Занятие (${currentTeacher}) сохранено на устройстве. Статус отправки — в индикаторе синхронизации.`);

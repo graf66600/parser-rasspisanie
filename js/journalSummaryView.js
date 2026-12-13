@@ -2,56 +2,12 @@
 // JOURNAL SUMMARY VIEW: GROUP STATS, SEMESTER GRADES & EXPORT (PDF/EXCEL)
 // ==========================================================================
 import { state } from './state.js';
-import { formatScheduleDate, scheduleDate } from './scheduleDates.js';
-import { scheduledReportEntries } from './scheduleArchive.js';
-import { studentAttendance, normalizeStudentName, attendanceText, escapeHtml } from './attendanceUtils.js';
-import { getStudentSubgroup } from './studentSubgroups.js';
-
-import { countJournalTypes, journalReport, lessonType, solePracticeSubgroup,
-  matchesJournalTeacher, normalizeGroup, normalizeSubgroup, uniqueGroupNames } from './lessonProgress.js';
+import { formatScheduleDate } from './scheduleDates.js';
+import { studentAttendance, attendanceText, escapeHtml } from './attendanceUtils.js';
+import { summaryForGroup } from './journalReportView.js';
+import { lessonType, matchesJournalTeacher, normalizeGroup, uniqueGroupNames } from './lessonProgress.js';
 
 const shortTypes = { theory: 'Л', practice: 'П', exam: 'Экз.' };
-
-function reportForGroup(group) {
-  const formGroup = document.getElementById('journalGroupSelect')?.value;
-  const selected = normalizeGroup(formGroup) === normalizeGroup(group)
-    ? normalizeSubgroup(document.getElementById('journalSubgroupSelect')?.value) : '';
-  const subgroup = solePracticeSubgroup(state, group) || selected || null;
-  return { ...journalReport(state, group, subgroup,
-    document.getElementById('journalDateInput')?.value || undefined), subgroup };
-}
-
-function getGroupEntries(group) {
-  const { entries, subgroup } = reportForGroup(group);
-  const date = document.getElementById('journalDateInput')?.value || scheduleDate();
-  return [...entries, ...scheduledReportEntries(state, group, subgroup, date, entries)]
-    .sort((a, b) => a.date.localeCompare(b.date) || Number(a.lessonNumber) - Number(b.lessonNumber));
-}
-
-function getGroupStudents(group) {
-  const key = normalizeGroup(group);
-  const found = new Set();
-  const { subgroup, entries } = reportForGroup(group);
-  const roster = [...new Set(Object.entries(state.studentsByGroup)
-    .filter(([name]) => normalizeGroup(name) === key)
-    .flatMap(([, students]) => students))];
-  const soleSubgroup = solePracticeSubgroup(state, group);
-  roster.forEach((student, index) => {
-    if (!subgroup || soleSubgroup === subgroup || String(getStudentSubgroup(group, student, index, roster.length)) === subgroup) {
-      found.add(normalizeStudentName(student));
-    }
-  });
-  entries.forEach((e) => {
-    if (subgroup && normalizeSubgroup(e.subgroup) !== subgroup) return;
-    const names = Object.keys(e.attendance || {});
-    names.forEach(name => {
-      const normalized = normalizeStudentName(name);
-      const ambiguous = names.filter(value => normalizeStudentName(value) === normalized).length > 1;
-      found.add(ambiguous ? name : normalized);
-    });
-  });
-  return Array.from(found);
-}
 
 export function calculateStudentStats(student, entries) {
   let absentCount = 0;
@@ -92,8 +48,15 @@ export function renderSummaryTable(group) {
   const container = document.getElementById('summaryTableContainer');
   if (!container) return;
 
-  const entries = getGroupEntries(group);
-  const students = getGroupStudents(group);
+  const { report, columns: entries, students } = summaryForGroup(group);
+  const { program } = report;
+
+  const subEl = document.querySelector?.('.summary-header-sub');
+  if (subEl) {
+    const scheduledSubj = state.schedule?.lessons?.find(l => normalizeGroup(l.group) === normalizeGroup(group))?.subject;
+    const scope = report.subgroup ? `${report.subgroup} п/г` : 'Вся группа';
+    subEl.textContent = `${state.currentTeacher || 'Все преподаватели'} • ${program?.title || scheduledSubj || state.schedule?.subject || 'Учебная дисциплина'} • ${scope} • ${report.semester} семестр`;
+  }
 
   if (entries.length === 0) {
     container.innerHTML = `
@@ -142,14 +105,8 @@ export function renderSummaryTable(group) {
     `;
   }).join('');
 
-  const program = reportForGroup(group).program;
-  const subEl = document.querySelector?.('.summary-header-sub');
-  if (subEl) {
-    const scheduledSubj = state.schedule?.lessons?.find(l => normalizeGroup(l.group) === normalizeGroup(group))?.subject;
-    subEl.textContent = `Преподаватель: ${state.currentTeacher || 'Все преподаватели'} • ${program?.title || scheduledSubj || state.schedule?.subject || 'Учебная дисциплина'}`;
-  }
-  const counts = countJournalTypes(entries.filter(entry => !entry.scheduleOnly), program);
-  const scheduledCount = entries.filter(entry => entry.scheduleOnly).length;
+  const { counts } = report;
+  const scheduledCount = entries.length - report.entries.length;
 
   // Заголовки дат занятий
   const dateHeaders = entries.map((e, idx) => {
@@ -175,10 +132,11 @@ export function renderSummaryTable(group) {
 
   container.innerHTML = `
     <div class="summary-meta-bar">
-      <div class="meta-item"><span>Занятий:</span> <b>${entries.length - scheduledCount}</b></div>
+      <div class="meta-item"><span>Занятий:</span> <b>${report.entries.length}</b></div>
       ${scheduledCount ? `<div class="meta-item"><span>По расписанию без отметок:</span> <b>${scheduledCount}</b></div>` : ''}
       <div class="meta-item"><span>Лекций:</span> <b>${counts.theory}</b></div>
       <div class="meta-item"><span>Практик:</span> <b>${counts.practice}</b></div>
+      ${counts.other ? `<div class="meta-item"><span>Другие записи:</span> <b>${counts.other}</b></div>` : ''}
       <div class="meta-item"><span>Студентов:</span> <b>${students.length}</b></div>
       <div class="meta-item"><span>Всего пропусков:</span> <b>${totalAbsences}</b></div>
       <div class="meta-item"><span>Ср. балл группы:</span> <b class="text-blue-400">${groupAvg}</b></div>
@@ -216,11 +174,6 @@ export function openJournalSummary(group) {
   if (!modal) return;
 
   const currentTeacher = state.currentTeacher || 'Все преподаватели';
-  const subEl = document.querySelector('.summary-header-sub');
-  if (subEl) {
-    subEl.textContent = `Преподаватель: ${currentTeacher} • ${state.schedule?.subject || 'Учебная дисциплина'}`;
-  }
-
   const sel = document.getElementById('summaryGroupSelect');
   if (sel) {
     const groups = new Set();
@@ -266,19 +219,13 @@ export function printSummarySheet() {
 }
 
 export function exportSummaryToCsv(group) {
-  const entries = getGroupEntries(group);
-  const students = getGroupStudents(group);
+  const { report, columns: entries, students } = summaryForGroup(group);
+  const { program } = report;
   if (entries.length === 0 || students.length === 0) {
     alert('Нет данных для выгрузки');
     return;
   }
 
-  const program = reportForGroup(group).program;
-  const subEl = document.querySelector?.('.summary-header-sub');
-  if (subEl) {
-    const scheduledSubj = state.schedule?.lessons?.find(l => normalizeGroup(l.group) === normalizeGroup(group))?.subject;
-    subEl.textContent = `Преподаватель: ${state.currentTeacher || 'Все преподаватели'} • ${program?.title || scheduledSubj || state.schedule?.subject || 'Учебная дисциплина'}`;
-  }
   const header = ['№', 'ФИО Студента'];
   entries.forEach((e, idx) => {
     header.push(`${e.date ? formatScheduleDate(e.date) : `Урок_${idx + 1}`} (${shortTypes[lessonType(e, program)] || '—'}${e.scheduleOnly ? ', план' : ''})`);

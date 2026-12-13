@@ -8,6 +8,7 @@ import { hasUnsavedJournalMarks } from './js/journalDraft.js';
 import { renderManageStudents, setupStudentsListeners } from './js/studentsView.js';
 import { setupUploadListeners } from './js/uploadView.js';
 import { openJournalSummary, setupSummaryListeners } from './js/journalSummaryView.js';
+import { renderJournalStats } from './js/journalStats.js';
 import { setupNotifications } from './js/notifications.js';
 import { setupAuthListeners, promptTeacherAuth, updateAuthModeUI } from './js/authView.js';
 import { setupRealtimeSubscription } from './js/supabaseSync.js';
@@ -198,6 +199,7 @@ async function initApp() {
     renderSchedule(onOpenLessonInJournal);
     updateHeaderStatus();
     populateGroupSelects(updateJournalStudents);
+    renderJournalHistory();
   });
   setupKioskEventListeners();
   setupJournalSafety();
@@ -241,6 +243,7 @@ async function initApp() {
       await saveCurrentJournalEntry({ silent: true });
     }
     const currentGroup = document.getElementById('journalGroupSelect')?.value || '51ф';
+    renderJournalStats(currentGroup);
     openJournalSummary(currentGroup);
   });
   setupStudentsListeners(updateJournalStudents);
@@ -268,6 +271,7 @@ async function initApp() {
   ]).then(() => {
     populateGroupSelects(updateJournalStudents);
     renderSchedule(onOpenLessonInJournal);
+    renderJournalHistory();
   });
 }
 

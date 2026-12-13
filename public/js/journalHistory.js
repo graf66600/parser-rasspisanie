@@ -32,7 +32,6 @@ export function deleteJournalEntry(id) {
   renderJournalHistory();
   const g = document.getElementById('journalGroupSelect')?.value;
   const l = document.getElementById('journalLessonNumSelect')?.value;
-  renderJournalStats(g);
   autoFillTopicForGroup(g, l);
 }
 
@@ -51,7 +50,6 @@ export async function loadJournalHistory() {
   }
   state.journalEntries = local;
   renderJournalHistory();
-  renderJournalStats(document.getElementById('journalGroupSelect')?.value);
   let pendingAtStart;
   try { pendingAtStart = new Set(local.filter(entry => hasPendingJournalMutation(entry.id)).map(entry => entry.id)); }
   catch { return; }
@@ -98,7 +96,6 @@ export async function loadJournalHistory() {
       localStorage.setItem('pwa_journal', JSON.stringify(merged));
       state.journalEntries = merged;
       renderJournalHistory();
-      renderJournalStats(document.getElementById('journalGroupSelect')?.value);
       if (typeof window !== 'undefined') window.dispatchEvent(new Event('pwa_journal_updated'));
     }
   } catch (err) {
@@ -107,6 +104,7 @@ export async function loadJournalHistory() {
 }
 
 export function renderJournalHistory() {
+  renderJournalStats();
   refreshOpenJournalSummary();
   const container = document.getElementById('journalHistoryList');
   if (!container) return;

@@ -66,12 +66,12 @@ export function renderTopicSuggestions(group, onSelect) {
   const scrollBox = document.createElement('div');
   scrollBox.className = 'topic-chips-wrapper';
 
-  prog.lessons.forEach((lesson, idx) => {
+  suggestedLessons(group).forEach((lesson, idx) => {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'topic-chip-btn';
     const num = lesson.number || idx + 1;
-    const isTheory = lesson.type === 'theory' || (lesson.text && (lesson.text.toLowerCase().includes('лекци') || lesson.text.toLowerCase().includes('теори')));
+    const isTheory = lesson.type === 'theory';
     chip.innerHTML = `
       <span class="topic-chip-num ${isTheory ? 'chip-theory' : 'chip-practice'}">#${num}</span>
       <span class="topic-chip-text">${lesson.text || lesson.topic}</span>

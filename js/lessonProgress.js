@@ -34,13 +34,21 @@ export function programMatchesSubject(program, subject) {
     || (name.includes('информ') && normalizeSubject(program.title).includes('информ'))));
 }
 
-export function lessonType(entry, program) {
-  if (entry.type) return entry.type;
-  const match = program?.lessons?.find(l => (l.text || l.topic) === entry.topic);
-  if (match) return match.type;
-  if (/практик|практическ/i.test(entry.topic || '')) return 'practice';
-  if (/лекци|теори/i.test(entry.topic || '')) return 'theory';
-  return null;
+export function lessonType(entry, program, teacher = entry.teacher) {
+  if (entry.type && entry.type !== 'other') return entry.type;
+  const topic = normalizeSubject(entry.topic);
+  const match = topic && program?.lessons?.find(l => normalizeSubject(l.text || l.topic) === topic);
+  if (match?.type && match.type !== 'other') return match.type;
+  if (/^(экзамен|зач[её]т|дифференцированный зач[её]т)/i.test(topic)) return 'exam';
+  if (/(?:^|[^а-яё])(?:практик|практическ|лабораторн)/i.test(topic)) return 'practice';
+  if (/(?:^|[^а-яё])(?:лекци|теори)/i.test(topic)) return 'theory';
+
+  // Earlier versions saved custom topics as "other", even for practice-only streams.
+  const load = entry.date && teacherLoad(teacher, entry.group, semesterForDate(entry.date));
+  const subject = normalizeSubject(entry.subject);
+  const informatics = !subject || isPlaceholderSubject(subject) || subject.includes('информ');
+  if (informatics && load?.practiceHours > 0 && load.theoryHours === 0) return 'practice';
+  return entry.type || null;
 }
 
 export function scopedEntries(state, group, subject) {
@@ -89,11 +97,13 @@ export function journalReport(state, group, subgroup, date = new Date().toLocale
     const entrySubject = !isPlaceholderSubject(entry.subject) ? entry.subject : '';
     if (subject && entrySubject && normalizeSubject(entrySubject) !== normalizeSubject(subject)
       && !(program && programMatchesSubject(program, entrySubject))) return false;
+    // uniqueEntries returns display copies. Keep the original journal and marks intact.
+    entry.type = lessonType(entry, program, state.currentTeacher);
     const recorded = normalizeSubgroup(entry.subgroup);
     return subgroup === null || recorded === subgroup
-      || (!recorded && (subgroup === onlySubgroup || lessonType(entry, program) === 'theory'));
+      || (!recorded && (subgroup === onlySubgroup || entry.type === 'theory'));
   });
-  return { entries, program, semester, counts: countJournalTypes(entries, program) };
+  return { entries, program, semester, date, subgroup, counts: countJournalTypes(entries, program) };
 }
 
 export function countJournalTypes(entries, program) {
