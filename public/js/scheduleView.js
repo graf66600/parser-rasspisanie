@@ -2,7 +2,7 @@
 // SCHEDULE VIEW & BELLS RENDERING
 // ==========================================================================
 import { DAY_NAMES, state } from './state.js';
-import { scheduleDate, scheduleWeekday, scheduleCoversDate, shiftScheduleDate } from './scheduleDates.js';
+import { formatLessonTime, scheduleDate, scheduleWeekday, scheduleCoversDate, shiftScheduleDate } from './scheduleDates.js';
 import { getRecommendedLesson } from './topicHelper.js';
 import {
   getLessonOverride,
@@ -93,8 +93,7 @@ export function renderSchedule(onOpenJournal) {
     const rec = getRecommendedLesson(lesson.group, lesson.lessonNumber, lessonDate, lesson);
 
     const bellSlot = (state.bells || []).find((b) => Number(b.lessonNumber) === Number(lesson.lessonNumber));
-    const startTime = bellSlot ? bellSlot.startTime : lesson.startTime;
-    const endTime = bellSlot ? bellSlot.endTime : lesson.endTime;
+    const lessonTime = formatLessonTime(!lesson.fixedTime && bellSlot ? bellSlot : lesson);
 
     const lessonKey = `${lesson.group || ''}_${lesson.lessonNumber}_${lesson.dayOfWeek}_${lesson.subgroup || ''}`;
     const override = getLessonOverride(lessonKey);
@@ -141,7 +140,7 @@ export function renderSchedule(onOpenJournal) {
           <div class="lesson-title-box">
             <div class="lesson-time-row">
               ${dayPrefix}
-              <span class="lesson-time">${startTime} – ${endTime}</span>
+              <span class="lesson-time">${lessonTime}</span>
             </div>
             <h3 class="lesson-subject">${lesson.subject}</h3>
           </div>

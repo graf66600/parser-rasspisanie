@@ -15,6 +15,7 @@ export const LessonSchema = z.object({
   lessonNumber: z.number().int().min(1).max(10),
   startTime: z.string(),
   endTime: z.string(),
+  fixedTime: z.boolean().optional(),
   subject: z.string(),
   group: z.string().default(''),
   classroom: z.string().default(''),

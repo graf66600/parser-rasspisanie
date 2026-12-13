@@ -221,7 +221,7 @@ export function getLiveSchedule(now = new Date()) {
     : (bellStatus.targetLessonNum || 1);
 
   const lessons = allLessonsCache
-    .filter((l) => l.dayOfWeek === bellStatus.dayOfWeek && l.lessonNumber === targetNum)
+    .filter((l) => !l.fixedTime && l.dayOfWeek === bellStatus.dayOfWeek && l.lessonNumber === targetNum)
     .sort((a, b) => compareGroupNames(a.group, b.group));
 
   return { bellStatus, targetLessonNum: targetNum, lessons };

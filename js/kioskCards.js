@@ -2,6 +2,7 @@
 // KIOSK CARDS & SCHEDULE RENDERERS (Отрисовка карточек табло, пар и групп)
 // ==========================================================================
 import { DAY_NAMES } from './state.js';
+import { formatLessonTime } from './scheduleDates.js';
 import {
   getLiveSchedule,
   getLessonsForGroup,
@@ -97,7 +98,7 @@ export function renderKioskLiveCards() {
         <span>${l.teacher}</span>
       </div>
       <div class="kiosk-live-time">
-        <span>⏰ ${l.startTime} – ${l.endTime}</span>
+        <span>⏰ ${formatLessonTime(l)}</span>
         <span class="kiosk-lesson-num">#${l.lessonNumber} пара</span>
       </div>
     </div>`;
@@ -133,7 +134,7 @@ export function renderKioskScheduleModalContent({
   let liveBannerHtml = '';
   if (isToday) {
     if (bellStatus.status === 'lesson') {
-      const liveLesson = lessons.find((l) => l.lessonNumber === bellStatus.currentLessonNum);
+      const liveLesson = lessons.find((l) => !l.fixedTime && l.lessonNumber === bellStatus.currentLessonNum);
       if (liveLesson) {
         const fullSubj = formatKioskSubject(liveLesson.subject);
         const otherInfo = entityType === 'group' ? `Преподаватель: ${liveLesson.teacher}` : `Группа: ${liveLesson.group}`;
@@ -151,12 +152,12 @@ export function renderKioskScheduleModalContent({
             <span>☕</span>
             <div class="kiosk-live-banner-content">
               <div class="kiosk-live-banner-title">СЕЙЧАС ИДЁТ ${bellStatus.currentLessonNum}-я ПАРА (до ${bellStatus.bell?.endTime})</div>
-              <div class="kiosk-live-banner-sub">В текущую пару занятия нет (окно). Ближайшие пары ниже:</div>
+              <div class="kiosk-live-banner-sub">Расписание на сегодня:</div>
             </div>
           </div>`;
       }
     } else if (bellStatus.status === 'break') {
-      const nextLesson = lessons.find((l) => l.lessonNumber === bellStatus.targetLessonNum);
+      const nextLesson = lessons.find((l) => !l.fixedTime && l.lessonNumber === bellStatus.targetLessonNum);
       if (nextLesson) {
         const fullSubj = formatKioskSubject(nextLesson.subject);
         const otherInfo = entityType === 'group' ? `Преподаватель: ${nextLesson.teacher}` : `Группа: ${nextLesson.group}`;
@@ -231,8 +232,8 @@ export function renderKioskScheduleModalContent({
 
   gridContainer.innerHTML = lessons.map((l) => {
     const fullSubj = formatKioskSubject(l.subject);
-    const isLive = isToday && bellStatus.status === 'lesson' && l.lessonNumber === bellStatus.currentLessonNum;
-    const isNext = isToday && bellStatus.status === 'break' && l.lessonNumber === bellStatus.targetLessonNum;
+    const isLive = isToday && !l.fixedTime && bellStatus.status === 'lesson' && l.lessonNumber === bellStatus.currentLessonNum;
+    const isNext = isToday && !l.fixedTime && bellStatus.status === 'break' && l.lessonNumber === bellStatus.targetLessonNum;
 
     const cardClass = isLive ? 'kiosk-lesson-card is-live-now' : isNext ? 'kiosk-lesson-card is-next-soon' : 'kiosk-lesson-card';
     const badgeLive = isLive
@@ -251,7 +252,7 @@ export function renderKioskScheduleModalContent({
             <span class="kiosk-lesson-badge">#${l.lessonNumber} пара</span>
             ${badgeLive}
           </div>
-          <span class="kiosk-lesson-time">${l.startTime} – ${l.endTime}</span>
+          <span class="kiosk-lesson-time">${formatLessonTime(l)}</span>
           <span class="kiosk-room-badge">📍 ${l.classroom || 'Кабинет не указан'}</span>
         </div>
         <h3 class="kiosk-lesson-subject" title="${fullSubj}">${fullSubj}</h3>

@@ -4,40 +4,12 @@
   "subject": "Информатика",
   "lessons": [
     {
-      "id": "photo_20261207_11ф_1_2_2",
+      "id": "photo_20261214_11фм_1_2_2",
       "dayOfWeek": 1,
       "dayName": "Понедельник",
       "lessonNumber": 2,
       "startTime": "09:30",
       "endTime": "10:50",
-      "subject": "Информатика",
-      "group": "11ф",
-      "classroom": "ГЛ, ауд. 230",
-      "teacher": "Трипольский",
-      "subgroup": "2",
-      "weekType": "all"
-    },
-    {
-      "id": "photo_20261207_11МС_1_3_2",
-      "dayOfWeek": 1,
-      "dayName": "Понедельник",
-      "lessonNumber": 3,
-      "startTime": "11:00",
-      "endTime": "12:20",
-      "subject": "Информатика",
-      "group": "11МС",
-      "classroom": "ГЛ, ауд. 230",
-      "teacher": "Трипольский",
-      "subgroup": "2",
-      "weekType": "all"
-    },
-    {
-      "id": "photo_20261207_11фм_1_4_2",
-      "dayOfWeek": 1,
-      "dayName": "Понедельник",
-      "lessonNumber": 4,
-      "startTime": "13:00",
-      "endTime": "14:20",
       "subject": "Информатика",
       "group": "11фм",
       "classroom": "ГЛ, ауд. 230",
@@ -46,7 +18,21 @@
       "weekType": "all"
     },
     {
-      "id": "photo_20261207_11ф_2_2_2",
+      "id": "photo_20261214_11ф_1_3_2",
+      "dayOfWeek": 1,
+      "dayName": "Понедельник",
+      "lessonNumber": 3,
+      "startTime": "11:00",
+      "endTime": "12:20",
+      "subject": "Информатика",
+      "group": "11ф",
+      "classroom": "ГЛ, ауд. 230",
+      "teacher": "Трипольский",
+      "subgroup": "2",
+      "weekType": "all"
+    },
+    {
+      "id": "photo_20261214_11ф_2_2_2",
       "dayOfWeek": 2,
       "dayName": "Вторник",
       "lessonNumber": 2,
@@ -60,7 +46,7 @@
       "weekType": "all"
     },
     {
-      "id": "photo_20261207_11фм_2_3_2",
+      "id": "photo_20261214_11фм_2_3_2",
       "dayOfWeek": 2,
       "dayName": "Вторник",
       "lessonNumber": 3,
@@ -74,7 +60,7 @@
       "weekType": "all"
     },
     {
-      "id": "photo_20261207_11ф_3_1_2",
+      "id": "photo_20261214_11ф_3_1_2",
       "dayOfWeek": 3,
       "dayName": "Среда",
       "lessonNumber": 1,
@@ -88,12 +74,12 @@
       "weekType": "all"
     },
     {
-      "id": "photo_20261207_11фм_3_4_2",
+      "id": "photo_20261214_11фм_3_3_2",
       "dayOfWeek": 3,
       "dayName": "Среда",
-      "lessonNumber": 4,
-      "startTime": "13:00",
-      "endTime": "14:20",
+      "lessonNumber": 3,
+      "startTime": "11:00",
+      "endTime": "12:20",
       "subject": "Информатика",
       "group": "11фм",
       "classroom": "ГЛ, ауд. 230",
@@ -102,7 +88,21 @@
       "weekType": "all"
     },
     {
-      "id": "photo_20261207_11ф_4_1_2",
+      "id": "photo_20261214_11МС_3_4_2",
+      "dayOfWeek": 3,
+      "dayName": "Среда",
+      "lessonNumber": 4,
+      "startTime": "13:00",
+      "endTime": "14:20",
+      "subject": "Информатика",
+      "group": "11МС",
+      "classroom": "ГЛ, ауд. 230",
+      "teacher": "Трипольский",
+      "subgroup": "2",
+      "weekType": "all"
+    },
+    {
+      "id": "photo_20261214_11ф_4_1_2",
       "dayOfWeek": 4,
       "dayName": "Четверг",
       "lessonNumber": 1,
@@ -116,9 +116,37 @@
       "weekType": "all"
     },
     {
-      "id": "photo_20261207_11фм_4_2_2",
+      "id": "photo_20261214_11МС_4_2_2",
       "dayOfWeek": 4,
       "dayName": "Четверг",
+      "lessonNumber": 2,
+      "startTime": "09:30",
+      "endTime": "10:50",
+      "subject": "Информатика",
+      "group": "11МС",
+      "classroom": "ГЛ, ауд. 230",
+      "teacher": "Трипольский",
+      "subgroup": "2",
+      "weekType": "all"
+    },
+    {
+      "id": "photo_20261214_11фм_4_3_2",
+      "dayOfWeek": 4,
+      "dayName": "Четверг",
+      "lessonNumber": 3,
+      "startTime": "11:00",
+      "endTime": "12:20",
+      "subject": "Информатика",
+      "group": "11фм",
+      "classroom": "ГЛ, ауд. 230",
+      "teacher": "Трипольский",
+      "subgroup": "2",
+      "weekType": "all"
+    },
+    {
+      "id": "photo_20261214_11фм_5_2_2",
+      "dayOfWeek": 5,
+      "dayName": "Пятница",
       "lessonNumber": 2,
       "startTime": "09:30",
       "endTime": "10:50",
@@ -130,14 +158,14 @@
       "weekType": "all"
     },
     {
-      "id": "photo_20261207_11МС_4_4_2",
-      "dayOfWeek": 4,
-      "dayName": "Четверг",
-      "lessonNumber": 4,
-      "startTime": "13:00",
-      "endTime": "14:20",
+      "id": "photo_20261214_11ф_5_3_2",
+      "dayOfWeek": 5,
+      "dayName": "Пятница",
+      "lessonNumber": 3,
+      "startTime": "11:00",
+      "endTime": "12:20",
       "subject": "Информатика",
-      "group": "11МС",
+      "group": "11ф",
       "classroom": "ГЛ, ауд. 230",
       "teacher": "Трипольский",
       "subgroup": "2",
@@ -181,7 +209,7 @@
       "endTime": "18:50"
     }
   ],
-  "updatedAt": "2026-12-06T20:48:47.917Z",
-  "weekStart": "2026-12-07",
-  "weekEnd": "2026-12-12"
+  "updatedAt": "2026-12-13T19:49:51.840Z",
+  "weekStart": "2026-12-14",
+  "weekEnd": "2026-12-19"
 }

@@ -187,46 +187,67 @@ test('a late stale read cannot erase marks after the pending save was acknowledg
 });
 
 // Current publication is checked separately from the frozen November 9 regression fixture.
-test('December 7 import has all groups, correct Tripolsky slots and identical public data', () => {
+test('December 14 import has all groups, correct Tripolsky slots and identical public data', () => {
   const schedule = JSON.parse(readFileSync('data/schedule.json', 'utf8'));
   const source = JSON.parse(readFileSync('data/schedule-source.json', 'utf8'));
   const all = JSON.parse(readFileSync('data/schedules_all.json', 'utf8'));
-  assert.equal(schedule.weekStart, '2026-12-07');
-  assert.equal(schedule.weekEnd, '2026-12-12');
+  assert.equal(schedule.weekStart, '2026-12-14');
+  assert.equal(schedule.weekEnd, '2026-12-19');
   assert.equal(source.groups.length, 26);
   assert.deepEqual(schedule.lessons.map(l => `${l.dayOfWeek}/${l.lessonNumber}/${l.group}/${l.subgroup}`), [
-    '1/2/11ф/2', '1/3/11МС/2', '1/4/11фм/2',
+    '1/2/11фм/2', '1/3/11ф/2',
     '2/2/11ф/2', '2/3/11фм/2',
-    '3/1/11ф/2', '3/4/11фм/2',
-    '4/1/11ф/2', '4/2/11фм/2', '4/4/11МС/2',
+    '3/1/11ф/2', '3/3/11фм/2', '3/4/11МС/2',
+    '4/1/11ф/2', '4/2/11МС/2', '4/3/11фм/2',
+    '5/2/11фм/2', '5/3/11ф/2',
   ]);
+  assert.ok(schedule.lessons.every(lesson => lesson.subject === 'Информатика' && lesson.classroom === 'ГЛ, ауд. 230'));
   assert.deepEqual(schedule.lessons, all['Трипольский']);
   const lessons = Object.values(all).flat();
   assert.equal(lessons.length, source.lessons);
   assert.deepEqual(
     new Set(lessons.map(l => l.group)),
-    new Set(source.groups.filter(g => g !== '31лм' && g !== '41лм')),
+    new Set(source.groups.filter(g => g !== '23МС')),
   );
   assert.equal(new Set(lessons.map(l => l.id)).size, lessons.length);
-  assert.ok(lessons.every(l => l.id.startsWith('photo_20261207_')));
-  for (const group of ['31фм', '41ф', '42ф', '43ф', '51ф']) {
+  assert.ok(lessons.every(l => l.id.startsWith('photo_20261214_')));
+  for (const group of ['31лм', '41лм', '41ф', '42ф', '43ф', '51ф']) {
     const practice = lessons.filter(l => l.group === group);
     const expected = group === '42ф' ? 42 : group === '43ф' ? 40 : 41;
     assert.equal(practice.length, expected);
     assert.ok(practice.every(l => l.subject === 'Производственная практика'));
   }
-  assert.deepEqual(source.events, [
-    { date: '2026-12-07', startTime: '12:20', subject: 'Разговоры о важном', classroom: 'Актовый зал', groups: ['11ф'] },
-    {
-      date: '2026-12-08',
-      startTime: '15:00',
-      subject: 'Экзамен ПМ.03 Проведение мероприятий по профилактике инфекционных и неинфекционных заболеваний, формирование здорового образа жизни',
-      classroom: 'О, ауд. ММ',
-      groups: ['33МС'],
-    },
-    { date: '2026-12-10', startTime: '14:30', subject: 'Экзамен ОП.03 Основы латинского языка', classroom: 'ГЛ, ауд. 3', groups: ['23МС'] },
-  ]);
+  assert.equal(source.events.length, 14);
+  for (const event of source.events) {
+    const matching = lessons.filter(l => l.dayOfWeek === Number(event.date.slice(-2)) - 13
+      && l.group === event.groups[0] && l.subject === event.subject && l.startTime === event.startTime);
+    assert.equal(matching.length, 1);
+    assert.equal(matching[0].fixedTime, true);
+    assert.equal(matching[0].endTime, '');
+  }
+  const eighth = lessons.find(l => l.group === '41ФМ' && l.dayOfWeek === 2 && l.lessonNumber === 8);
+  assert.equal(eighth.subject, 'Лекарствоведение с основами фармакологии');
+  assert.equal(eighth.startTime, '');
   for (const name of ['schedule.json', 'schedules.json', 'schedules_all.json', 'teachers.json', 'schedule-source.json']) {
     assert.equal(readFileSync(`data/${name}`, 'utf8'), readFileSync(`public/data/${name}`, 'utf8'));
   }
+});
+
+test('the schedule shows a published exam start even when the bell schedule differs', async () => {
+  const cards = [];
+  const container = { innerHTML: '', appendChild: card => cards.push(card) };
+  const document = {
+    getElementById: id => id === 'scheduleLessonsList' ? container : null,
+    createElement: () => ({}), querySelectorAll: () => [],
+  };
+  const all = JSON.parse(readFileSync('data/schedules_all.json', 'utf8'));
+  const exam = all['Бородина, Грекова'].find(lesson => lesson.group === '21мс' && lesson.subject === 'Экзамен');
+  const state = {
+    activeDay: 'all', schedule: { lessons: [exam] },
+    bells: [{ lessonNumber: exam.lessonNumber, startTime: '08:00', endTime: '09:20' }],
+  };
+  const view = await loadView('js/scheduleView.js', state, document);
+  view.renderSchedule();
+  assert.match(cards[0].innerHTML, /Начало в 09:00/);
+  assert.doesNotMatch(cards[0].innerHTML, /08:00|09:20/);
 });

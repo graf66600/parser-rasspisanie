@@ -23,3 +23,8 @@ export function formatScheduleDate(isoDate, includeYear = true) {
   const [year, month, day] = isoDate.split('-');
   return includeYear ? [day, month, year].join('.') : [day, month].join('.');
 }
+
+export function formatLessonTime({ startTime, endTime }) {
+  if (!startTime) return 'Время не указано';
+  return endTime ? `${startTime} – ${endTime}` : `Начало в ${startTime}`;
+}
