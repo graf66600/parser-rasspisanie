@@ -4,7 +4,8 @@
 import { state, initLocalState, loadSchedule, loadTeachers, loadStudents, loadCurriculum, populateGroupSelects, updateHeaderStatus, formatLocalDate, PWA_VERSION, clearPwaCacheAndReload } from './js/state.js';
 import { renderSchedule, setupDayFilterButtons, renderBells } from './js/scheduleView.js';
 import { updateJournalStudents, autoFillTopicForGroup, loadJournalHistory, setupJournalListeners, loadEntryToForm, findExistingJournalEntry, renderJournalHistory, saveCurrentJournalEntry } from './js/journalView.js';
-import { hasUnsavedJournalMarks } from './js/journalDraft.js';
+import { hasUnsavedJournalMarks, resetJournalDraft } from './js/journalDraft.js';
+import { setupMissingLessons, renderScheduleCompletion } from './js/scheduleCompletionView.js';
 import { renderManageStudents, setupStudentsListeners } from './js/studentsView.js';
 import { setupUploadListeners } from './js/uploadView.js';
 import { openJournalSummary, setupSummaryListeners } from './js/journalSummaryView.js';
@@ -18,7 +19,7 @@ import { setupFormGuard, checkCanSwitchTab } from './js/formGuard.js';
 import { fetchRemoteSubgroups } from './js/studentSubgroups.js';
 import { setupJournalSafety } from './js/journalSafetyView.js';
 import { flushSyncQueue } from './js/syncQueue.js';
-import { matchingGroupOption } from './js/lessonProgress.js';
+import { matchingGroupOption, effectiveSubgroup } from './js/lessonProgress.js';
 
 // Инициализация PWA и Service Worker с безопасной фоновой регистрацией
 if ('serviceWorker' in navigator) {
@@ -139,7 +140,12 @@ function onOpenLessonInJournal(group, lessonNum, date, subgroup) {
   const dateInput = document.getElementById('journalDateInput');
 
   const targetDate = date || formatLocalDate();
-  if (gSel && group) gSel.value = matchingGroupOption(gSel, group) || group;
+  subgroup = effectiveSubgroup(state, { group, subgroup });
+  if (gSel && group) {
+    const option = matchingGroupOption(gSel, group);
+    if (!option) gSel.add(new Option('Группа ' + group, group));
+    gSel.value = option || group;
+  }
   if (lSel && lessonNum) lSel.value = String(lessonNum);
   if (dateInput) dateInput.value = targetDate;
   if (subgSel) {
@@ -148,6 +154,7 @@ function onOpenLessonInJournal(group, lessonNum, date, subgroup) {
   }
 
   // Проверяем, существует ли уже сохраненная запись для этого занятия
+  resetJournalDraft();
   const existing = findExistingJournalEntry(group, lessonNum, targetDate, subgroup);
   if (existing) {
     loadEntryToForm(existing);
@@ -158,6 +165,7 @@ function onOpenLessonInJournal(group, lessonNum, date, subgroup) {
   }
 
   switchTab('tabJournal');
+  window.scrollTo({ top: 0 });
 
 }
 // Запуск приложения
@@ -175,6 +183,7 @@ async function initApp() {
   loadJournalHistory();
 
   // 2. Инициализация обработчиков UI
+  setupMissingLessons(onOpenLessonInJournal);
   setupDayFilterButtons(() => {
     updateHeaderStatus();
     renderSchedule(onOpenLessonInJournal);
@@ -184,6 +193,7 @@ async function initApp() {
   setupSummaryListeners();
   setupAuthListeners(() => {
     updateAuthModeUI();
+    renderScheduleCompletion();
     if (!state.currentUser || state.isGuestMode) return;
     loadStudents(() => {
       populateGroupSelects(updateJournalStudents);
@@ -222,7 +232,10 @@ async function initApp() {
   }).catch(() => {});
 
   document.getElementById('unlockTeacherBtn')?.addEventListener('click', () => {
-    promptTeacherAuth(state.currentTeacher, () => updateAuthModeUI());
+    promptTeacherAuth(state.currentTeacher, () => {
+      updateAuthModeUI();
+      loadJournalHistory();
+    });
   });
 
   // Слушатель переключения преподавателя (мульти-парсер с PIN-защитой)

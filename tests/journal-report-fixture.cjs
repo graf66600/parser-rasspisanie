@@ -12,7 +12,8 @@ async function load(state, document = { getElementById: () => null }) {
     if (!modules.has(name)) modules.set(name, new SourceTextModule(readFileSync(`js/${name.slice(2)}`, 'utf8'), { context }));
     return modules.get(name);
   };
-  for (const name of ['./lessonProgress.js', './topicHelper.js', './journalStats.js', './journalSummaryView.js']) {
+  for (const name of ['./lessonProgress.js', './topicHelper.js', './journalStats.js', './journalSummaryView.js',
+    './scheduleCompletion.js']) {
     const module = get(name);
     if (module.status === 'unlinked') await module.link(get);
     if (module.status === 'linked') await module.evaluate();

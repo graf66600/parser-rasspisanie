@@ -3,6 +3,7 @@
 // ==========================================================================
 import { scheduleOnDate, findProgram, lessonType, solePracticeSubgroup, normalizeGroup, isPlaceholderSubject, programMatchesSubject } from './lessonProgress.js';
 import { state } from './state.js';
+import { findDatedLesson } from './scheduleArchive.js';
 import {
   getRecommendedLesson,
   updateTopicDatalist,
@@ -61,9 +62,7 @@ export function autoFillTopicForGroup(group, lessonNum) {
 
 
   } else {
-    const foundLesson = state.schedule?.lessons?.find(
-      (l) => normalizeGroup(l.group) === normalizeGroup(group) && Number(l.lessonNumber) === Number(lessonNum)
-    );
+    const foundLesson = findDatedLesson(state, group, lessonNum, date, document.getElementById('journalSubgroupSelect')?.value);
     if (topicInput) {
       topicInput.value = foundLesson?.subject ? `Тема: ${foundLesson.subject}` : 'Тема занятия';
     }
@@ -200,7 +199,8 @@ export async function saveCurrentJournalEntry({ silent = false } = {}) {
   const subgroupVal = loaded ? Number(loaded.subgroup) || null : selectedSubgroup;
   const dayLessons = scheduleOnDate(state, date).filter(l => normalizeGroup(l.group) === normalizeGroup(group)
     && Number(l.lessonNumber) === lessonNumber);
-  const foundLesson = dayLessons.find(l => (Number(l.subgroup) || null) === subgroupVal) || dayLessons[0];
+  const foundLesson = dayLessons.find(l => (Number(l.subgroup) || null) === subgroupVal)
+    || findDatedLesson(state, group, lessonNumber, date, subgroupVal) || dayLessons[0];
   const existing = loaded || boundJournalEntry(group, lessonNumber, date, subgroupSel) || findExistingJournalEntry(group, lessonNumber, date, subgroupSel);
   const program = findProgram(state.curriculumPrograms, group);
   const existingSubject = existing?.subject && !isPlaceholderSubject(existing.subject) ? existing.subject : '';

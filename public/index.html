@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="./styles.css?v=49">
   <link rel="stylesheet" href="./css/base.css?v=49">
   <link rel="stylesheet" href="./css/schedule.css?v=83">
-  <link rel="stylesheet" href="./css/scheduleCalendar.css?v=83">
+  <link rel="stylesheet" href="./css/scheduleCalendar.css?v=84">
   <link rel="stylesheet" href="./css/notifications.css?v=83">
   <link rel="stylesheet" href="./css/journal.css?v=49">
   <link rel="stylesheet" href="./css/journalStats.css?v=49">
@@ -124,6 +124,18 @@
         <button type="button" data-day="4" class="day-btn">Чт <time></time></button>
         <button type="button" data-day="5" class="day-btn">Пт <time></time></button>
         <button type="button" data-day="6" class="day-btn">Сб <time></time></button>
+        <div id="scheduleCompletion" hidden>
+          <div class="completion-legend">
+            <span data-completion="saved">Записано</span>
+            <span data-completion="missing">Без записи</span>
+            <span data-completion="pending">По плану</span>
+          </div>
+          <details>
+            <summary>Незаполненные пары <span id="missingLessonsCount" aria-live="polite">0</span></summary>
+            <p>Завершённые пары без записи в журнале за текущий семестр. Учитываются расписания, сохранённые на этом устройстве.</p>
+            <div id="missingLessonsList"></div>
+          </details>
+        </div>
       </div>
 
       <!-- Панель уведомлений и напоминаний -->
@@ -232,6 +244,7 @@
               <option value="5">5 пара (14:30 – 15:50)</option>
               <option value="6">6 пара (16:00 – 17:20)</option>
               <option value="7">7 пара (17:30 – 18:50)</option>
+              <option value="8">8 пара</option>
             </select>
           </div>
 
@@ -634,6 +647,6 @@
     </nav>
   </div>
 
-  <script type="module" src="./app.js?v=83"></script>
+  <script type="module" src="./app.js?v=84"></script>
 </body>
 </html>

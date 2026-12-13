@@ -3,6 +3,7 @@
 // ==========================================================================
 import { state, PWA_VERSION, isStaticHost } from './state.js';
 import { renderJournalStats } from './journalStats.js';
+import { renderScheduleCompletion } from './scheduleCompletionView.js';
 import { autoFillTopicForGroup, loadEntryToForm } from './journalView.js';
 import { isParserTestGroup, matchesJournalTeacher } from './lessonProgress.js';
 import { refreshOpenJournalSummary } from './journalSummaryView.js';
@@ -104,6 +105,7 @@ export async function loadJournalHistory() {
 }
 
 export function renderJournalHistory() {
+  renderScheduleCompletion();
   renderJournalStats();
   refreshOpenJournalSummary();
   const container = document.getElementById('journalHistoryList');

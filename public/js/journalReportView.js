@@ -31,7 +31,7 @@ function getGroupStudents(group, { subgroup, entries }) {
     .flatMap(([, students]) => students))];
   const soleSubgroup = solePracticeSubgroup(state, group);
   roster.forEach((student, index) => {
-    if (!subgroup || soleSubgroup === subgroup || String(getStudentSubgroup(group, student, index, roster.length)) === subgroup) {
+    if (!subgroup || String(getStudentSubgroup(group, student, index, roster.length)) === subgroup) {
       found.add(normalizeStudentName(student));
     }
   });

@@ -22,6 +22,7 @@ async function loadSubgroupsModule() {
   const code = readFileSync('js/studentSubgroups.js', 'utf8');
   const module = new SourceTextModule(code, { context });
 
+  const dependencies = new Map();
   await module.link((specifier) => {
     if (specifier === './state.js') {
       return new SyntheticModule(['state'], function () {
@@ -34,12 +35,27 @@ async function loadSubgroupsModule() {
         this.setExport('getSessionHeaders', async () => null);
       }, { context });
     }
-    throw new Error(`Unexpected specifier: ${specifier}`);
+    if (!dependencies.has(specifier)) {
+      dependencies.set(specifier, new SourceTextModule(readFileSync('js/' + specifier.slice(2), 'utf8'), { context }));
+    }
+    return dependencies.get(specifier);
   });
 
   await module.evaluate();
   return { ...module.namespace, state: stateModule.state };
 }
+
+test('first-year students already listed by Трипольский default to 2 unless manually assigned', async () => {
+  const { state, getStudentSubgroup, setStudentSubgroup } = await loadSubgroupsModule();
+  state.currentTeacher = 'Трипольский';
+  for (const group of ['11ф', '11ФМ', '11МС']) {
+    assert.equal(getStudentSubgroup(group, 'А', 0, 14), 2);
+    setStudentSubgroup(group, 'А', 1);
+    assert.equal(getStudentSubgroup(group, 'А', 0, 14), 1);
+  }
+  state.currentTeacher = 'Иванова';
+  assert.equal(getStudentSubgroup('11ф', 'Б', 1, 14), 1);
+});
 
 test('Кипарис in 31фм defaults to subgroup 2', async () => {
   const { getStudentSubgroup } = await loadSubgroupsModule();

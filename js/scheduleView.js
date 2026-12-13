@@ -7,8 +7,10 @@ import {
   scheduleWeekday, scheduleCoversDate, shiftScheduleDate,
 } from './scheduleDates.js';
 import { getRecommendedLesson } from './topicHelper.js';
+import { renderScheduleCompletion } from './scheduleCompletionView.js';
+import { overrideKey, lessonSlot } from './scheduleSlots.js';
 import {
-  getLessonOverride,
+  getScheduleOverrides,
   setLessonOverride,
   renderBellsPresetSelector,
   initBellsPreset,
@@ -55,6 +57,7 @@ export function renderSchedule(onOpenJournal) {
   const today = scheduleDate();
   const week = scheduleWeek(state.schedule);
   renderCalendar(week, today);
+  renderScheduleCompletion();
 
   if (!state.schedule?.lessons) {
     container.innerHTML = `
@@ -109,6 +112,7 @@ export function renderSchedule(onOpenJournal) {
   }
 
   container.innerHTML = '';
+  const overrides = getScheduleOverrides();
   filtered.forEach((lesson) => {
     const card = document.createElement('div');
     card.className = 'lesson-card';
@@ -120,11 +124,10 @@ export function renderSchedule(onOpenJournal) {
     const lessonDate = shiftScheduleDate(weekStart, Number(lesson.dayOfWeek) - 1);
     const rec = getRecommendedLesson(lesson.group, lesson.lessonNumber, lessonDate, lesson);
 
-    const bellSlot = (state.bells || []).find((b) => Number(b.lessonNumber) === Number(lesson.lessonNumber));
-    const lessonTime = formatLessonTime(!lesson.fixedTime && bellSlot ? bellSlot : lesson);
+    const lessonTime = formatLessonTime(lessonSlot(lesson, state.bells));
 
-    const lessonKey = `${lesson.group || ''}_${lesson.lessonNumber}_${lesson.dayOfWeek}_${lesson.subgroup || ''}`;
-    const override = getLessonOverride(lessonKey);
+    const lessonKey = overrideKey(lesson, lessonDate, state.currentTeacher, week, overrides);
+    const override = overrides[lessonKey];
 
     let overrideBanner = '';
     if (override?.type === 'cancelled') {
@@ -253,7 +256,7 @@ export function setupDayFilterButtons(onDayChanged) {
   let today = scheduleDate();
   const refreshDay = () => {
     const current = scheduleDate();
-    if (current === today) return;
+    if (current === today) return renderScheduleCompletion();
     today = current;
     onDayChanged?.();
   };

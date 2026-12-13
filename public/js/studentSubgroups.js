@@ -2,6 +2,7 @@
 // STUDENT SUBGROUPS MANAGEMENT & CLOUD SYNC
 // ==========================================================================
 import { state } from './state.js';
+import { solePracticeSubgroup } from './lessonProgress.js';
 import { SUPABASE_URL, getSessionHeaders } from './supabaseClient.js';
 
 const STORAGE_KEY = 'pwa_student_subgroups';
@@ -60,6 +61,8 @@ export function getStudentSubgroup(group, studentName, originalIndex = 0, totalS
     return 2;
   }
 
+  const teacherSubgroup = solePracticeSubgroup(state, group);
+  if (teacherSubgroup) return Number(teacherSubgroup);
   const mid = Math.ceil(Math.max(totalStudents, 1) / 2);
   return originalIndex < mid ? 1 : 2;
 }

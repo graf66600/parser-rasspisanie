@@ -1,5 +1,6 @@
 import { teacherLoad, semesterForDate, annualTypePairs } from './teachingLoad.js';
 import { combineLessonCopies } from './attendanceUtils.js';
+import { overrideKey, isExcludedLesson } from './scheduleSlots.js';
 // Pure accounting: a course stream is teacher + subject + group + type + subgroup.
 export const normalizeGroup = value => String(value || '').toLowerCase()
   .replace(/^группа\s*/i, '').replace(/[^0-9а-яёa-z]/gi, '').replace(/f/g, 'ф').replace(/m/g, 'м').replace(/c/g, 'с');
@@ -55,7 +56,7 @@ export function scopedEntries(state, group, subject) {
   const teacher = normalizeTeacher(state.currentTeacher || state.schedule?.teacher);
   const program = findProgram(state.curriculumPrograms, group);
   return (state.journalEntries || []).filter(e => normalizeGroup(e.group) === normalizeGroup(group)
-    && teacher && normalizeTeacher(e.teacher) === teacher
+    && matchesJournalTeacher(e, teacher)
     && (!subject || !e.subject || isPlaceholderSubject(e.subject)
       || normalizeSubject(e.subject) === normalizeSubject(subject)
       || (programMatchesSubject(program, subject) && programMatchesSubject(program, e.subject))));
@@ -80,6 +81,18 @@ export function solePracticeSubgroup(state, group) {
   return ['11мс', '11м', '11ф', '11фм'].includes(normalizeGroup(group)) ? '2' : '';
 }
 
+// У Трипольского первокурсники без номера уже относятся ко второй подгруппе.
+export function effectiveSubgroup(state, lesson) {
+  return normalizeSubgroup(lesson.subgroup) || solePracticeSubgroup(state, lesson.group);
+}
+
+function withPracticeSubgroup(state, entries) {
+  return entries.map(entry => {
+    const sub = effectiveSubgroup(state, entry);
+    return sub && !normalizeSubgroup(entry.subgroup) ? { ...entry, subgroup: Number(sub) } : entry;
+  });
+}
+
 export function journalReport(state, group, subgroup, date = new Date().toLocaleDateString('sv-SE')) {
   const semester = semesterForDate(date);
   const year = date.slice(0, 4);
@@ -91,8 +104,8 @@ export function journalReport(state, group, subgroup, date = new Date().toLocale
     || (!isPlaceholderSubject(fallbackSubject) && fallbackSubject) || '';
   const candidate = findProgram(state.curriculumPrograms, group);
   const program = !subject || programMatchesSubject(candidate, subject) ? candidate : null;
-  const onlySubgroup = solePracticeSubgroup(state, group);
-  const entries = uniqueEntries(journalGroupEntries(state, group)).filter(entry => {
+  if (subgroup === '') subgroup = solePracticeSubgroup(state, group);
+  const entries = uniqueEntries(withPracticeSubgroup(state, journalGroupEntries(state, group))).filter(entry => {
     if (entry.date < year + '-' + from || entry.date > year + '-' + to) return false;
     const entrySubject = !isPlaceholderSubject(entry.subject) ? entry.subject : '';
     if (subject && entrySubject && normalizeSubject(entrySubject) !== normalizeSubject(subject)
@@ -100,8 +113,7 @@ export function journalReport(state, group, subgroup, date = new Date().toLocale
     // uniqueEntries returns display copies. Keep the original journal and marks intact.
     entry.type = lessonType(entry, program, state.currentTeacher);
     const recorded = normalizeSubgroup(entry.subgroup);
-    return subgroup === null || recorded === subgroup
-      || (!recorded && (subgroup === onlySubgroup || entry.type === 'theory'));
+    return subgroup === null || recorded === subgroup || (!recorded && entry.type === 'theory');
   });
   return { entries, program, semester, date, subgroup, counts: countJournalTypes(entries, program) };
 }
@@ -144,14 +156,9 @@ export function scheduleOnDate(state, date) {
   const day = new Date(`${date}T12:00:00`).getDay() || 7;
   return (schedule.lessons || []).filter(l => {
     if (Number(l.dayOfWeek) !== day) return false;
-    const key = `${l.group || ''}_${l.lessonNumber}_${l.dayOfWeek}_${l.subgroup || ''}`;
-    const override = state.scheduleOverrides?.[key];
-    const changed = override?.updatedAt?.slice(0, 10);
-    if (changed && changed >= schedule.weekStart && changed <= (schedule.weekEnd || schedule.weekStart)) {
-      if (override.type === 'cancelled') return false;
-      if (override.type === 'replaced' && normalizeTeacher(override.teacher) !== normalizeTeacher(l.teacher || schedule.teacher)) return false;
-    }
-    return true;
+    const teacher = state.currentTeacher || schedule.teacher;
+    const key = overrideKey(l, date, teacher, schedule, state.scheduleOverrides);
+    return !isExcludedLesson(state.scheduleOverrides?.[key], teacher);
   });
 }
 
@@ -164,14 +171,14 @@ export function recommendLesson(state, group, bell, date, context = {}) {
   const candidates = scheduleOnDate(state, date).filter(l => normalizeGroup(l.group) === normalizeGroup(group)
     && Number(l.lessonNumber) === Number(bell)
     && normalizeTeacher(l.teacher || state.schedule?.teacher) === normalizeTeacher(teacher)
-    && (context.subgroup === undefined || normalizeSubgroup(l.subgroup) === normalizeSubgroup(context.subgroup))
+    && (context.subgroup === undefined || effectiveSubgroup(state, l) === effectiveSubgroup(state, { group, subgroup: context.subgroup }))
     && (!context.subject || normalizeSubject(l.subject) === normalizeSubject(context.subject)));
   const current = candidates.length === 1 ? candidates[0] : null;
   const subject = context.subject || current?.subject;
   if (!teacher || !programMatchesSubject(program, subject)) return null;
-  const subgroup = normalizeSubgroup(context.subgroup ?? current?.subgroup);
+  const subgroup = effectiveSubgroup(state, { group, subgroup: context.subgroup ?? current?.subgroup });
   if (normalizeTeacher(teacher).split(/\s+/)[0] === 'трипольский' && normalizeGroup(group) === '11фм' && subgroup !== '2') return null;
-  const entries = uniqueEntries(scopedEntries({ ...state, currentTeacher: teacher }, group, subject));
+  const entries = uniqueEntries(withPracticeSubgroup(state, scopedEntries({ ...state, currentTeacher: teacher }, group, subject)));
   const existing = entries.find(e => e.date === date && Number(e.lessonNumber) === Number(bell)
     && normalizeSubgroup(e.subgroup) === subgroup);
   if (existing?.topic) return { text: existing.topic, number: existing.courseLessonNumber || null,
@@ -205,7 +212,7 @@ export function recommendLesson(state, group, bell, date, context = {}) {
         if (normalizeGroup(l.group) !== normalizeGroup(group)
           || normalizeTeacher(l.teacher || state.schedule.teacher) !== normalizeTeacher(teacher)
           || normalizeSubject(l.subject) !== normalizeSubject(subject)
-          || normalizeSubgroup(l.subgroup) !== subgroup
+          || effectiveSubgroup(state, l) !== subgroup
           || (l.type || (load?.theoryHours === 0 ? 'practice' : l.subgroup ? 'practice' : load?.theoryHours > 0 ? 'theory' : types.length === 1 ? types[0] : null)) !== type) continue;
         const event = { ...l, date: dayDate };
         if (!events.has(position(event))) events.set(position(event), event);

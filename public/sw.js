@@ -1,4 +1,4 @@
-const CACHE_NAME = 'schedule-pwa-v83';
+const CACHE_NAME = 'schedule-pwa-v84';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -32,6 +32,9 @@ const STATIC_ASSETS = [
   './js/authView.js',
   './js/supabaseSync.js',
   './js/scheduleView.js',
+  './js/scheduleSlots.js',
+  './js/scheduleCompletion.js',
+  './js/scheduleCompletionView.js',
   './js/scheduleDates.js',
   './js/notifications.js',
   './js/notificationAudio.js',

@@ -6,20 +6,21 @@ import { updateJournalStudents } from './journalAttendance.js';
 import { autoFillTopicForGroup } from './journalView.js';
 import { renderJournalStats } from './journalStats.js';
 import { resetJournalDraft, boundJournalEntry } from './journalDraft.js';
-import { normalizeGroup, normalizeSubgroup, matchesJournalTeacher, matchingGroupOption } from './lessonProgress.js';
+import { normalizeGroup, effectiveSubgroup, matchesJournalTeacher, matchingGroupOption } from './lessonProgress.js';
 
 export function findExistingJournalEntry(group, lessonNum, date, subgroup, teacher) {
   if (!state.journalEntries || !Array.isArray(state.journalEntries)) return null;
   const currentTeacher = teacher || state.currentTeacher || '';
   const targetDate = date || new Date().toISOString().split('T')[0];
   const targetLesson = Number(lessonNum);
-  const targetSub = subgroup && subgroup !== 'all' ? Number(subgroup) : null;
+  const owner = { currentTeacher };
+  const targetSub = effectiveSubgroup(owner, { group, subgroup });
 
   const bound = boundJournalEntry(group, targetLesson, targetDate, targetSub, currentTeacher);
   if (bound) return state.journalEntries.find(entry => entry.id === bound.id) || bound;
   const candidates = state.journalEntries.filter(entry => normalizeGroup(entry.group) === normalizeGroup(group)
     && entry.date === targetDate && Number(entry.lessonNumber) === targetLesson
-    && matchesJournalTeacher(entry, currentTeacher) && normalizeSubgroup(entry.subgroup) === normalizeSubgroup(targetSub));
+    && matchesJournalTeacher(entry, currentTeacher) && effectiveSubgroup(owner, entry) === targetSub);
   // Ambiguous IDs/subjects need an explicit history-card choice; never update the first one accidentally.
   return candidates.length === 1 ? candidates[0] : null;
 }
@@ -43,7 +44,7 @@ export function loadEntryToForm(entry) {
     }
     groupSel.value = optionValue || entry.group;
   }
-  if (subgSel) subgSel.value = entry.subgroup ? String(entry.subgroup) : 'all';
+  if (subgSel) subgSel.value = effectiveSubgroup(state, entry) || 'all';
   if (lessonSel) lessonSel.value = String(entry.lessonNumber);
   if (dateInput) dateInput.value = entry.date;
   if (topicInput) topicInput.value = entry.topic || '';

@@ -27,10 +27,11 @@ async function loadView(file, state, document, stored = [], { now, remote, stati
     './lessonProgress.js': { isParserTestGroup: () => false, matchesJournalTeacher: (entry, teacher) => entry.teacher === teacher },
     './journalSummaryView.js': { refreshOpenJournalSummary: noop },
     './journalStats.js': { renderJournalStats: noop },
+    './scheduleCompletionView.js': { renderScheduleCompletion: noop },
     './journalView.js': { autoFillTopicForGroup: noop, loadEntryToForm: noop },
     './journalCard.js': { createHistoryCardElement: noop },
     './bellsPresets.js': {
-      getLessonOverride: () => null,
+      getScheduleOverrides: () => ({}),
       setLessonOverride: noop,
       renderBellsPresetSelector: noop,
       initBellsPreset: noop,
@@ -45,7 +46,7 @@ async function loadView(file, state, document, stored = [], { now, remote, stati
   const module = new SourceTextModule(readFileSync(file, 'utf8'), { context });
   module._linked = linked;
   await module.link(name => {
-    if (['./scheduleDates.js', './journalMerge.js', './journalRecovery.js'].includes(name)) {
+    if (['./scheduleDates.js', './scheduleSlots.js', './journalMerge.js', './journalRecovery.js'].includes(name)) {
       return new SourceTextModule(readFileSync('js/' + name.slice(2), 'utf8'), { context });
     }
     const values = dependencies[name];

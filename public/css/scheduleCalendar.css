@@ -18,6 +18,7 @@
 #scheduleWeekPeriod:empty, .day-btn time:empty { display: none; }
 
 .day-btn {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -85,3 +86,111 @@
   .day-relative { grid-column: span 1; flex-direction: column; gap: 0; }
   .day-relative time { font-size: 15px; }
 }
+
+.schedule-calendar [data-completion="saved"] { --dot: #34d399; }
+.schedule-calendar [data-completion="missing"] { --dot: #ffad52; }
+.schedule-calendar [data-completion="pending"] { --dot: #94a3b8; }
+.schedule-calendar [data-completion]::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dot);
+  box-shadow: 0 0 0 1.5px #0f172a;
+}
+
+.day-btn[data-completion]::after {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+
+#scheduleCompletion {
+  grid-column: 1 / -1;
+  min-width: 0;
+  color: #cbd5e1;
+  font-size: 12px;
+  word-break: break-word;
+}
+
+.completion-legend {
+  display: flex;
+  justify-content: center;
+  gap: 6px 14px;
+  padding: 5px 0 10px;
+  font-size: 11px;
+  flex-wrap: wrap;
+}
+
+.completion-legend span {
+  display: inline-flex;
+  align-items: center;
+  flex-direction: row-reverse;
+  gap: 5px;
+}
+
+#scheduleCompletion details {
+  border-radius: 14px;
+  background: rgba(15, 23, 42, .65);
+  border: 1px solid #334155;
+}
+
+#scheduleCompletion summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  min-height: 44px;
+  color: #f1f5f9;
+  font-size: 13px;
+  font-weight: 600;
+  list-style: none;
+}
+
+#scheduleCompletion summary::-webkit-details-marker { display: none; }
+#scheduleCompletion summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border: solid #94a3b8;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  margin: 0 3px 4px 2px;
+}
+
+#scheduleCompletion details[open] summary::after { transform: rotate(225deg); margin-bottom: -3px; }
+#missingLessonsCount {
+  margin-left: auto;
+  background: #25344a;
+  border-radius: 12px;
+  min-width: 24px;
+  padding: 2px 7px;
+  text-align: center;
+}
+
+.has-missing #missingLessonsCount { color: #ffbf72; background: #432c1e; }
+#scheduleCompletion p { margin: 0 12px 10px; color: #aebdd1; }
+#missingLessonsList {
+  padding: 0 12px 10px;
+  overflow-y: auto;
+  max-height: min(44vh, 360px);
+}
+
+.missing-lesson {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 0;
+  text-align: left;
+  border-top: 1px solid #28354b;
+  color: #cbd5e1;
+}
+
+.missing-lesson strong { display: block; color: #fff; font-size: 13px; }
+.missing-lesson > span:last-child { color: #93c5fd; font-weight: 600; }
+.missing-lesson:hover { background: rgba(59, 130, 246, .08); }
+.missing-lesson:focus-visible { outline: 2px solid #93c5fd; outline-offset: -2px; }
