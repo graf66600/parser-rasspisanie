@@ -1,3 +1,5 @@
+import { escapeHtml } from './attendanceUtils.js';
+import { accountStorageVersion, writeAccountValue } from './accountStorage.js';
 // ==========================================================================
 // STUDENTS MANAGEMENT VIEW
 // ==========================================================================
@@ -81,7 +83,7 @@ export function renderManageStudents(onStudentsChanged) {
     const item = document.createElement('div');
     item.className = 'student-manage-item';
     item.innerHTML = `
-      <span class="student-manage-name"><b style="color: #64748b; margin-right: 6px;">${idx + 1}.</b>${student}</span>
+      <span class="student-manage-name"><b style="color: #64748b; margin-right: 6px;">${idx + 1}.</b>${escapeHtml(student)}</span>
       <div class="student-subgroup-controls">
         <button type="button" class="subgroup-pill-btn ${sub === 1 ? 'active-sub1' : ''}" data-sub="1" title="Назначить в 1-ю подгруппу">1 п/г</button>
         <button type="button" class="subgroup-pill-btn ${sub === 2 ? 'active-sub2' : ''}" data-sub="2" title="Назначить во 2-ю подгруппу">2 п/г</button>
@@ -101,7 +103,7 @@ export function renderManageStudents(onStudentsChanged) {
     item.querySelector('.student-del-btn')?.addEventListener('click', () => {
       if (confirm(`Удалить студента ${student}?`)) {
         state.studentsByGroup[group] = state.studentsByGroup[group].filter((s) => s !== student);
-        localStorage.setItem('pwa_custom_students', JSON.stringify(state.studentsByGroup));
+        writeAccountValue('pwa_custom_students', JSON.stringify(state.studentsByGroup));
         enqueueStudentMutation(group, student, 'delete');
         renderManageStudents(onStudentsChanged);
         if (typeof onStudentsChanged === 'function') onStudentsChanged();
@@ -118,6 +120,7 @@ export function setupStudentsListeners(onStudentsChanged) {
   });
 
   document.getElementById('addStudentBtn')?.addEventListener('click', () => {
+    if (state.canUseJournal === false) return;
     const input = document.getElementById('newStudentNameInput');
     const group = document.getElementById('manageGroupSelect')?.value;
     const name = input?.value.trim();
@@ -127,7 +130,7 @@ export function setupStudentsListeners(onStudentsChanged) {
     if (!state.studentsByGroup[group].includes(name)) {
       state.studentsByGroup[group].push(name);
       state.studentsByGroup[group].sort((a, b) => a.localeCompare(b, 'ru'));
-      localStorage.setItem('pwa_custom_students', JSON.stringify(state.studentsByGroup));
+      writeAccountValue('pwa_custom_students', JSON.stringify(state.studentsByGroup));
       enqueueStudentMutation(group, name);
     }
 
@@ -137,6 +140,7 @@ export function setupStudentsListeners(onStudentsChanged) {
   });
 
   document.getElementById('saveBulkStudentsBtn')?.addEventListener('click', () => {
+    if (state.canUseJournal === false) return;
     const textarea = document.getElementById('bulkStudentsText');
     const group = document.getElementById('manageGroupSelect')?.value;
     const text = textarea?.value.trim();
@@ -144,7 +148,7 @@ export function setupStudentsListeners(onStudentsChanged) {
 
     const lines = text.split(/\r?\n/).map((l) => l.trim().replace(/^[\d\s\.\,\-\)\(\]]+/, '').trim()).filter((l) => l.length > 0);
     state.studentsByGroup[group] = Array.from(new Set(lines));
-    localStorage.setItem('pwa_custom_students', JSON.stringify(state.studentsByGroup));
+    writeAccountValue('pwa_custom_students', JSON.stringify(state.studentsByGroup));
     enqueueStudentMutation(group, state.studentsByGroup[group]);
 
     textarea.value = '';
@@ -158,6 +162,8 @@ export function setupStudentsListeners(onStudentsChanged) {
   });
 
   document.getElementById('studentsFileInput')?.addEventListener('change', async (e) => {
+    if (state.canUseJournal === false) return;
+    const accountVersion = accountStorageVersion();
     const file = e.target.files?.[0];
     const group = document.getElementById('manageGroupSelect')?.value;
     if (!file || !group) return;
@@ -173,6 +179,7 @@ export function setupStudentsListeners(onStudentsChanged) {
 
     const reader = new FileReader();
     reader.onload = function(evt) {
+      if (accountVersion !== accountStorageVersion()) return;
       try {
         const data = evt.target.result;
         let names = [];
@@ -198,7 +205,7 @@ export function setupStudentsListeners(onStudentsChanged) {
 
         if (names.length > 0) {
           state.studentsByGroup[group] = Array.from(new Set(names));
-          localStorage.setItem('pwa_custom_students', JSON.stringify(state.studentsByGroup));
+          writeAccountValue('pwa_custom_students', JSON.stringify(state.studentsByGroup));
           enqueueStudentMutation(group, state.studentsByGroup[group]);
           alert(`✅ Загружено ${names.length} студентов для группы ${group}!`);
           renderManageStudents(onStudentsChanged);

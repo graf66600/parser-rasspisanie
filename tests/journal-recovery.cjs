@@ -5,10 +5,18 @@ const { SourceTextModule, createContext } = require('node:vm');
 async function load(initial = {}) {
   const values = new Map(Object.entries(initial));
   const context = createContext({ localStorage: {
-    getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value),
+    getItem: key => values.get(key.replace(':account:cloud:test', '')) ?? null,
+    setItem: (key, value) => values.set(key.replace(':account:cloud:test', ''), value),
   } });
   const mod = new SourceTextModule(readFileSync('js/journalRecovery.js', 'utf8'), { context });
-  await mod.link(name => new SourceTextModule(readFileSync('js/' + name.slice(2), 'utf8'), { context })); await mod.evaluate(); return { api: mod.namespace, values };
+  const dependencies = new Map();
+  await mod.link(name => {
+    if (!dependencies.has(name)) dependencies.set(name, new SourceTextModule(readFileSync('js/' + name.slice(2), 'utf8'), { context }));
+    return dependencies.get(name);
+  });
+  await mod.evaluate();
+  dependencies.get('./accountStorage.js').namespace.selectAccountStorage('cloud:test');
+  return { api: mod.namespace, values };
 }
 
 test('the first recovery copy is immutable across later edits and exports no login secrets', async () => {

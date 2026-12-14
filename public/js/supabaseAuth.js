@@ -1,139 +1,62 @@
-import { state } from './state.js';
+import { setAccountSession } from './accountState.js';
 import { getSupabaseClient } from './supabaseClient.js';
 
-export async function signUpWithSupabase(email, password, fullName) {
-  const client = getSupabaseClient();
-  if (!client) {
-    throw new Error('Supabase клиент недоступен');
-  }
-  const { data, error } = await client.auth.signUp({
-    email,
-    password,
-    options: {
-      data: {
-        full_name: fullName || email,
-        role: 'admin',
-      },
-    },
-  });
-  if (error) throw error;
-  if (data?.user) {
-    state.currentUser = data.user;
-    state.currentProfile = {
-      id: data.user.id,
-      full_name: fullName || data.user.email,
-      role: 'admin',
-    };
-    state.isGuestMode = false;
-    try {
-      localStorage.setItem('pwa_auth_role', 'admin');
-      localStorage.removeItem('pwa_is_guest');
-    } catch (e) {}
-  }
-  return data;
+export function authEmail(identity) {
+  const value = identity.trim();
+  if (value.includes('@')) return value;
+  if (!/^[a-z]+[1-9][0-9]*$/i.test(value)) throw new Error('Проверьте логин или почту.');
+  return `${value.toLowerCase()}@staff.schedule.invalid`;
 }
 
-export async function signInWithSupabase(email, password) {
-  const client = getSupabaseClient();
-  if (!client) {
-    throw new Error('Supabase клиент недоступен');
-  }
-
-  const { data, error } = await client.auth.signInWithPassword({ email, password });
-  if (error) throw error;
-
-  const user = data.user;
-  let profile = null;
-
+async function loadProfile(client, user) {
   try {
-    const { data: profData } = await client
-      .from('profiles')
-      .select('*')
-      .eq('id', user.id)
-      .maybeSingle();
-    profile = profData;
-  } catch (e) {
-    console.warn('Профиль не найден, используется базовая роль:', e);
-  }
+    const { data } = await client.from('profiles').select('*').eq('id', user.id).maybeSingle();
+    if (data?.staff_id) {
+      const staff = await client.from('account_staff').select('schedule_label').eq('id', data.staff_id).maybeSingle();
+      return { ...data, schedule_label: staff.data?.schedule_label };
+    }
+    if (data) return data;
+  } catch { /* An existing session can still use its own offline journal. */ }
+  return { id: user.id, full_name: user.email, role: 'teacher' };
+}
 
-  state.currentUser = user;
-  state.currentProfile = profile || { id: user.id, full_name: user.email, role: 'teacher' };
-  state.isGuestMode = false;
-
-  if (profile?.full_name) {
-    state.currentTeacher = profile.full_name;
-    try {
-      localStorage.setItem('pwa_current_teacher', profile.full_name);
-    } catch (e) {}
-  }
-
-  return { user, profile: state.currentProfile };
+export async function signInWithSupabase(identity, password) {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase клиент недоступен.');
+  const { data, error } = await client.auth.signInWithPassword({ email: authEmail(identity), password });
+  if (error) throw new Error('Не удалось войти. Проверьте логин и пароль.');
+  const profile = await loadProfile(client, data.user);
+  const session = await client.auth.getSession();
+  if (session.data.session?.user.id !== data.user.id) return null;
+  setAccountSession(data.user, profile);
+  return { user: data.user, profile };
 }
 
 export async function signOutFromSupabase() {
   const client = getSupabaseClient();
   if (client) {
-    try {
-      await client.auth.signOut();
-    } catch (e) {}
+    const { error } = await client.auth.signOut({ scope: 'local' });
+    if (error) throw new Error('Не удалось завершить сеанс. Проверьте подключение.');
   }
-  state.currentUser = null;
-  state.currentProfile = null;
-  state.isGuestMode = true;
+  setAccountSession(null, null);
 }
 
 export async function restoreSupabaseSession() {
-  const isAdmin = typeof localStorage !== 'undefined'
-    && localStorage.getItem('pwa_admin_authorized') === 'true'
-    && localStorage.getItem('pwa_auth_role') === 'admin';
-  const isExplicitGuest = typeof localStorage !== 'undefined' && localStorage.getItem('pwa_is_guest') === 'true';
-
   const client = getSupabaseClient();
-  if (!client) {
-    if (isAdmin && !isExplicitGuest) {
-      state.isGuestMode = false;
-      state.currentProfile = state.currentProfile || { id: 'admin-master', full_name: state.currentTeacher || 'Администратор', role: 'admin' };
-      state.currentUser = state.currentUser || { id: 'admin-master', email: 'admin@college.local' };
-    }
-    return null;
-  }
+  if (!client || localStorage.getItem('pwa_is_guest') === 'true') return null;
+  const { data } = await client.auth.getSession();
+  if (!data?.session?.user) return null;
+  const user = data.session.user;
+  const profile = await loadProfile(client, user);
+  const current = await client.auth.getSession();
+  if (current.data.session?.user.id !== user.id || localStorage.getItem('pwa_is_guest') === 'true') return null;
+  setAccountSession(user, profile);
+  return { user, profile };
+}
 
-  try {
-    const { data: sessionData } = await client.auth.getSession();
-    const session = sessionData?.session;
-    if (!session?.user) {
-      if (isAdmin && !isExplicitGuest) {
-        state.isGuestMode = false;
-        state.currentProfile = state.currentProfile || { id: 'admin-master', full_name: state.currentTeacher || 'Администратор', role: 'admin' };
-        state.currentUser = state.currentUser || { id: 'admin-master', email: 'admin@college.local' };
-      } else {
-        state.isGuestMode = true;
-      }
-      return null;
-    }
-
-    const user = session.user;
-    const { data: profile } = await client
-      .from('profiles')
-      .select('*')
-      .eq('id', user.id)
-      .maybeSingle();
-
-    state.currentUser = user;
-    state.currentProfile = profile || { id: user.id, full_name: user.email, role: 'teacher' };
-    state.isGuestMode = false;
-
-    if (profile?.full_name) {
-      state.currentTeacher = profile.full_name;
-    }
-
-    return { user, profile: state.currentProfile };
-  } catch (e) {
-    if (isAdmin && !isExplicitGuest) {
-      state.isGuestMode = false;
-    } else {
-      state.isGuestMode = true;
-    }
-    return null;
-  }
+export async function changeOwnPassword(password) {
+  const client = getSupabaseClient();
+  if (!client || !navigator.onLine) throw new Error('Для смены пароля подключитесь к сети.');
+  const { error } = await client.auth.updateUser({ password });
+  if (error) throw new Error('Пароль не изменён. Проверьте требования к паролю или войдите повторно.');
 }

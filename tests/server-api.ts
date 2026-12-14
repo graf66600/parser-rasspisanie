@@ -14,6 +14,7 @@ import {
   MAX_STUDENT_UPLOAD_BYTES, MAX_UPLOAD_BODY_BYTES, readBody, safeUploadFilename,
 } from '../src/server/httpUtils';
 import { multipartBoundary, parseMultipart } from '../src/server/multipartParser';
+import { canAccessRecords, protectedRoute } from '../src/server/recordAccess';
 
 function request(body: string | Buffer, headers: Record<string, string> = {}): http.IncomingMessage {
   return Object.assign(Readable.from([Buffer.from(body)]), { method: 'POST', headers }) as http.IncomingMessage;
@@ -45,6 +46,24 @@ test('DATA_DIR and schedules path are isolated before module imports', () => {
   assert.ok(process.env.TEST_DATA_DIR);
   assert.equal(CONFIG.DATA_DIR, path.resolve(process.env.TEST_DATA_DIR!));
   assert.equal(CONFIG.SCHEDULES_FILE, path.join(CONFIG.DATA_DIR, 'schedules.json'));
+});
+
+test('private Node routes accept only same-origin loopback traffic without an owner configuration', async t => {
+  const configuredOwner = process.env.STAFF_NODE_OWNER_UID;
+  delete process.env.STAFF_NODE_OWNER_UID;
+  t.after(() => {
+    if (configuredOwner !== undefined) process.env.STAFF_NODE_OWNER_UID = configuredOwner;
+  });
+  const scenario = (remoteAddress: string, host: string, origin?: string) =>
+    ({ socket: { remoteAddress }, headers: { host, origin } }) as http.IncomingMessage;
+  assert.equal(protectedRoute('/api/schedule', 'GET'), false);
+  assert.equal(protectedRoute('/api/journal/mark', 'POST'), true);
+  assert.equal(protectedRoute('/api/students', 'GET'), true);
+  assert.equal(protectedRoute('/api/upload-schedule', 'POST'), true);
+  assert.equal(await canAccessRecords(scenario('127.0.0.1', 'localhost:3000')), true);
+  assert.equal(await canAccessRecords(scenario('127.0.0.1', 'example.invalid')), false);
+  assert.equal(await canAccessRecords(scenario('127.0.0.1', 'localhost:3000', 'https://example.invalid')), false);
+  assert.equal(await canAccessRecords(scenario('192.0.2.5', 'localhost:3000')), false);
 });
 
 test('malformed and non-object JSON return 400 without writes', async () => {

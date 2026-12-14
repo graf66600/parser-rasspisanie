@@ -1,3 +1,4 @@
+import { readAccountValue, writeAccountValue } from './accountStorage.js';
 // ==========================================================================
 // JOURNAL VIEW: LESSON ENTRY, TOPIC AUTOFILL & FORM LOGIC
 // ==========================================================================
@@ -183,7 +184,7 @@ export async function saveCurrentJournalEntry({ silent = false } = {}) {
     if (!silent) alert('Выберите группу перед сохранением.');
     return { saved: false, reason: 'missing-group' };
   }
-  if (state.isGuestMode) {
+  if (state.isGuestMode || state.canUseJournal === false) {
     if (!silent) alert('Для изменения отметок войдите как преподаватель.');
     return { saved: false, reason: 'guest' };
   }
@@ -241,7 +242,7 @@ export async function saveCurrentJournalEntry({ silent = false } = {}) {
     attendance,
   };
 
-  const saved = JSON.parse(localStorage.getItem('pwa_journal') || '[]');
+  const saved = JSON.parse(readAccountValue('pwa_journal') || '[]');
   const idx = saved.findIndex((e) => e.id === entry.id);
   if (idx !== -1) saved[idx] = entry;
   else saved.push(entry);
@@ -250,7 +251,7 @@ export async function saveCurrentJournalEntry({ silent = false } = {}) {
     ensureJournalRecovery();
     enqueueJournalEntry(entry);
     clearJournalTombstone(entry.id);
-    localStorage.setItem('pwa_journal', JSON.stringify(saved));
+    writeAccountValue('pwa_journal', JSON.stringify(saved));
   } catch (error) {
     if (!silent) alert('Не удалось сохранить занятие на устройстве. Освободите место и повторите сохранение.');
     return { saved: false, reason: 'storage' };

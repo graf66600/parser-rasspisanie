@@ -8,6 +8,8 @@ import { loadPublishedScheduleMetadata } from './scheduleFreshness.js';
 import { fetchRemoteStudents, fetchRemoteScheduleData } from './supabaseSync.js';
 import { getSyncQueue } from './syncStorage.js';
 import { matchesJournalTeacher, normalizeGroup, uniqueGroupNames } from './lessonProgress.js';
+import { accountCanSync, accountStorageVersion, writeAccountValue } from './accountStorage.js';
+import { getSessionHeaders } from './supabaseClient.js';
 export { PWA_VERSION, isStaticHost, safeFetchJson, clearPwaCacheAndReload, compareGroupNames };
 
 export const DAY_NAMES = {
@@ -37,6 +39,7 @@ const createDefaultState = () => ({
   currentUser: null,
   currentProfile: null,
   isGuestMode: true,
+  canUseJournal: false,
 });
 
 if (typeof window !== 'undefined' && !window.__PWA_STATE__) {
@@ -195,45 +198,10 @@ export function initLocalState() {
   } catch (e) {}
 
   try {
-    const cached = localStorage.getItem('pwa_custom_students');
-    if (cached) state.studentsByGroup = JSON.parse(cached);
-    const cachedSub = localStorage.getItem('pwa_student_subgroups');
-    if (cachedSub) state.studentSubgroups = JSON.parse(cachedSub);
-  } catch (e) {}
-
-  try {
     const cached = localStorage.getItem('pwa_custom_curriculum');
     if (cached) state.curriculumPrograms = JSON.parse(cached);
   } catch (e) {}
 
-  try {
-    const cachedJournal = localStorage.getItem('pwa_journal');
-    if (cachedJournal) {
-      const list = JSON.parse(cachedJournal);
-      if (Array.isArray(list)) state.journalEntries = list;
-    }
-  } catch (e) {}
-
-  try {
-    const isAdmin = localStorage.getItem('pwa_admin_authorized') === 'true' && localStorage.getItem('pwa_auth_role') === 'admin';
-    const isExplicitGuest = localStorage.getItem('pwa_is_guest') === 'true';
-
-    if (isAdmin && !isExplicitGuest) {
-      state.isGuestMode = false;
-      state.currentUser = { id: 'admin-master', email: 'admin@college.local' };
-      state.currentProfile = {
-        id: 'admin-master',
-        full_name: state.currentTeacher || 'Администратор',
-        role: 'admin',
-      };
-    } else {
-      state.isGuestMode = true;
-      state.currentUser = null;
-      state.currentProfile = null;
-    }
-  } catch (e) {
-    state.isGuestMode = true;
-  }
 }
 
 export async function loadTeachers(onTeachersLoaded) {
@@ -379,14 +347,21 @@ let studentLoadVersion = 0;
 
 export async function loadStudents(onStudentsLoaded) {
   const version = ++studentLoadVersion;
+  const accountVersion = accountStorageVersion();
+  if (!accountCanSync()) {
+    if (typeof onStudentsLoaded === 'function') onStudentsLoaded();
+    return;
+  }
   try {
     let fresh = null;
     if (!isStaticHost) {
-      const apiData = await safeFetchJson('./api/students', 1500);
+      const headers = await getSessionHeaders(state.currentUser?.id);
+      if (accountVersion !== accountStorageVersion()) return;
+      const apiData = await safeFetchJson('./api/students', 1500, { headers: headers || {} });
       if (apiData?.success && apiData.studentsByGroup) fresh = apiData.studentsByGroup;
     }
     const remote = await fetchRemoteStudents();
-    if (version !== studentLoadVersion) return;
+    if (version !== studentLoadVersion || accountVersion !== accountStorageVersion()) return;
     const roster = remote ?? fresh ?? state.studentsByGroup;
     const merged = { ...roster };
     for (const { type, group, name, action } of getSyncQueue()) {
@@ -397,7 +372,7 @@ export async function loadStudents(onStudentsLoaded) {
     }
 
     state.studentsByGroup = merged;
-    localStorage.setItem('pwa_custom_students', JSON.stringify(merged));
+    writeAccountValue('pwa_custom_students', JSON.stringify(merged));
   } catch (err) {
     console.warn('Использованы локальные студенты:', err);
   }

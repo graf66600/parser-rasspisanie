@@ -1,3 +1,4 @@
+import { escapeHtml } from './attendanceUtils.js';
 // ==========================================================================
 // SCHEDULE VIEW & BELLS RENDERING
 // ==========================================================================
@@ -133,22 +134,22 @@ export function renderSchedule(onOpenJournal) {
     if (override?.type === 'cancelled') {
       overrideBanner = `
         <div class="px-3 py-1.5 mb-2 bg-red-950/80 border border-red-700/60 rounded-xl text-red-200 text-xs flex items-center justify-between">
-          <span>🚫 <b>Пара отменена</b>${override.notes ? `: ${override.notes}` : ''}</span>
-          <button type="button" class="clear-override-btn text-[11px] underline text-red-300 cursor-pointer" data-key="${lessonKey}">Сбросить</button>
+          <span>🚫 <b>Пара отменена</b>${override.notes ? `: ${escapeHtml(override.notes)}` : ''}</span>
+          <button type="button" class="clear-override-btn text-[11px] underline text-red-300 cursor-pointer" data-key="${escapeHtml(lessonKey)}">Сбросить</button>
         </div>
       `;
     } else if (override?.type === 'moved') {
       overrideBanner = `
         <div class="px-3 py-1.5 mb-2 bg-amber-950/80 border border-amber-700/60 rounded-xl text-amber-200 text-xs flex items-center justify-between">
-          <span>🔄 <b>Перенос</b>: ${override.classroom || ''}${override.notes ? ` (${override.notes})` : ''}</span>
-          <button type="button" class="clear-override-btn text-[11px] underline text-amber-300 cursor-pointer" data-key="${lessonKey}">Сбросить</button>
+          <span>🔄 <b>Перенос</b>: ${escapeHtml(override.classroom || '')}${override.notes ? ` (${escapeHtml(override.notes)})` : ''}</span>
+          <button type="button" class="clear-override-btn text-[11px] underline text-amber-300 cursor-pointer" data-key="${escapeHtml(lessonKey)}">Сбросить</button>
         </div>
       `;
     } else if (override?.type === 'replaced') {
       overrideBanner = `
         <div class="px-3 py-1.5 mb-2 bg-purple-950/80 border border-purple-700/60 rounded-xl text-purple-200 text-xs flex items-center justify-between">
-          <span>⚠️ <b>Замена</b>: ${override.teacher || ''}${override.notes ? ` (${override.notes})` : ''}</span>
-          <button type="button" class="clear-override-btn text-[11px] underline text-purple-300 cursor-pointer" data-key="${lessonKey}">Сбросить</button>
+          <span>⚠️ <b>Замена</b>: ${escapeHtml(override.teacher || '')}${override.notes ? ` (${escapeHtml(override.notes)})` : ''}</span>
+          <button type="button" class="clear-override-btn text-[11px] underline text-purple-300 cursor-pointer" data-key="${escapeHtml(lessonKey)}">Сбросить</button>
         </div>
       `;
     }
@@ -158,8 +159,8 @@ export function renderSchedule(onOpenJournal) {
 
     const topicPreview = rec?.text ? `
       <div class="lesson-topic-preview">
-        <span class="topic-label">${rec.type === 'theory' ? 'Лекция' : 'Практика'}${rec.number ? ` №${rec.number}` : ''}${rec.estimated ? ' (предварительно)' : ''}${rec.topicUnverified ? ' • тема требует сверки с КТП' : ''}:</span>
-        <span class="topic-text">${rec.text}</span>
+        <span class="topic-label">${rec.type === 'theory' ? 'Лекция' : 'Практика'}${rec.number ? ` №${escapeHtml(rec.number)}` : ''}${rec.estimated ? ' (предварительно)' : ''}${rec.topicUnverified ? ' • тема требует сверки с КТП' : ''}:</span>
+        <span class="topic-text">${escapeHtml(rec.text)}</span>
       </div>
     ` : '';
 
@@ -167,17 +168,17 @@ export function renderSchedule(onOpenJournal) {
       ${overrideBanner}
       <div class="lesson-card-header">
         <div class="lesson-main-info">
-          <div class="lesson-num-badge">#${lesson.lessonNumber}</div>
+          <div class="lesson-num-badge">#${escapeHtml(lesson.lessonNumber)}</div>
           <div class="lesson-title-box">
             <div class="lesson-time-row">
               ${dayPrefix}
-              <span class="lesson-time">${lessonTime}</span>
+              <span class="lesson-time">${escapeHtml(lessonTime)}</span>
             </div>
-            <h3 class="lesson-subject">${lesson.subject}</h3>
+            <h3 class="lesson-subject">${escapeHtml(lesson.subject)}</h3>
           </div>
         </div>
 
-        ${groupText ? `<span class="lesson-group-badge">${groupText}</span>` : ''}
+        ${groupText ? `<span class="lesson-group-badge">${escapeHtml(groupText)}</span>` : ''}
       </div>
 
       ${topicPreview}
@@ -185,14 +186,14 @@ export function renderSchedule(onOpenJournal) {
       <div class="lesson-card-footer">
         <div class="lesson-classroom flex items-center gap-1.5">
           <span class="classroom-icon">📍</span>
-          <span class="classroom-text">${classroomText}</span>
-          <button type="button" class="lesson-override-btn text-[10px] text-slate-400 hover:text-amber-300 px-2 py-0.5 rounded-md border border-slate-700/60 transition cursor-pointer" data-key="${lessonKey}" title="Указать замену или отмену пары">⚡ Замена</button>
+          <span class="classroom-text">${escapeHtml(classroomText)}</span>
+          <button type="button" class="lesson-override-btn text-[10px] text-slate-400 hover:text-amber-300 px-2 py-0.5 rounded-md border border-slate-700/60 transition cursor-pointer" data-key="${escapeHtml(lessonKey)}" title="Указать замену или отмену пары">⚡ Замена</button>
         </div>
         <button class="open-journal-btn"
-          data-group="${lesson.group || ''}"
-          data-lesson="${lesson.lessonNumber}"
-          data-subgroup="${lesson.subgroup || ''}"
-          data-date="${lessonDate}"
+          data-group="${escapeHtml(lesson.group || '')}"
+          data-lesson="${escapeHtml(lesson.lessonNumber)}"
+          data-subgroup="${escapeHtml(lesson.subgroup || '')}"
+          data-date="${escapeHtml(lessonDate)}"
           title="Открыть эту пару в журнале">
           <span>📝 В журнал</span>
         </button>
@@ -279,10 +280,10 @@ export function renderBells() {
     item.className = 'bell-item';
     item.innerHTML = `
       <div style="display: flex; align-items: center; gap: 10px;">
-        <span class="bell-badge">${bell.lessonNumber}</span>
-        <span style="font-weight: 600; color: #f1f5f9;">${bell.lessonNumber} пара</span>
+        <span class="bell-badge">${escapeHtml(bell.lessonNumber)}</span>
+        <span style="font-weight: 600; color: #f1f5f9;">${escapeHtml(bell.lessonNumber)} пара</span>
       </div>
-      <span class="bell-time-badge">${bell.startTime} — ${bell.endTime}</span>
+      <span class="bell-time-badge">${escapeHtml(bell.startTime)} — ${escapeHtml(bell.endTime)}</span>
     `;
     container.appendChild(item);
   });

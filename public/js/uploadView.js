@@ -1,6 +1,7 @@
 // ==========================================================================
 import { scheduleDate, scheduleWeekday, shiftScheduleDate } from './scheduleDates.js';
 import { rememberScheduleWeek } from './scheduleArchive.js';
+import { getSessionHeaders } from './supabaseClient.js';
 // SCHEDULE UPLOAD VIEW (MULTI-FILE EXCEL, PDF & CAMERA PHOTO SUPPORT)
 // ==========================================================================
 
@@ -57,8 +58,10 @@ export async function handleFiles(filesList, onUploadSuccess) {
       formData.append('files', file, file.name);
     });
 
+    const session = await getSessionHeaders();
     const res = await fetch('./api/upload-schedule', {
       method: 'POST',
+      headers: session ? { Authorization: session.Authorization } : {},
       body: formData,
     });
 

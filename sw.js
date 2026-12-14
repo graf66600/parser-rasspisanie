@@ -1,4 +1,4 @@
-const CACHE_NAME = 'schedule-pwa-v84';
+const CACHE_NAME = 'schedule-pwa-v85';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const STATIC_ASSETS = [
   './icon-512.png',
   './styles.css',
   './css/base.css',
+  './css/accounts.css',
   './css/schedule.css',
   './css/scheduleCalendar.css',
   './css/notifications.css',
@@ -30,6 +31,11 @@ const STATIC_ASSETS = [
   './js/kioskCards.js',
   './js/kioskData.js',
   './js/authView.js',
+  './js/accountStorage.js',
+  './js/accountState.js',
+  './js/staffApi.js',
+  './js/staffView.js',
+  './js/legacyAccountData.js',
   './js/supabaseSync.js',
   './js/scheduleView.js',
   './js/scheduleSlots.js',

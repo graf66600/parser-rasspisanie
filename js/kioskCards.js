@@ -1,3 +1,4 @@
+import { escapeHtml } from './attendanceUtils.js';
 // ==========================================================================
 // KIOSK CARDS & SCHEDULE RENDERERS (Отрисовка карточек табло, пар и групп)
 // ==========================================================================
@@ -66,9 +67,9 @@ export function renderKioskLiveCards() {
 
   if (titleEl) {
     if (bellStatus.status === 'lesson') {
-      titleEl.textContent = `Пары прямо сейчас (${targetLessonNum}-я пара • ${bellStatus.bell?.startTime} - ${bellStatus.bell?.endTime}):`;
+      titleEl.textContent = `Пары прямо сейчас (${targetLessonNum}-я пара • ${escapeHtml(bellStatus.bell?.startTime)} - ${escapeHtml(bellStatus.bell?.endTime)}):`;
     } else if (bellStatus.status === 'break') {
-      titleEl.textContent = `Следующие пары (${targetLessonNum}-я пара • начнётся в ${bellStatus.bell?.startTime}):`;
+      titleEl.textContent = `Следующие пары (${targetLessonNum}-я пара • начнётся в ${escapeHtml(bellStatus.bell?.startTime)}):`;
     } else {
       titleEl.textContent = `Занятия на сегодня (${targetLessonNum}-я пара):`;
     }
@@ -89,17 +90,17 @@ export function renderKioskLiveCards() {
     return `
     <div class="kiosk-live-card">
       <div class="kiosk-live-header">
-        <span class="kiosk-group-badge">Группа ${l.group || '—'}</span>
-        <span class="kiosk-room-badge">📍 ${l.classroom || 'Кабинет не указан'}</span>
+        <span class="kiosk-group-badge">Группа ${escapeHtml(l.group || '—')}</span>
+        <span class="kiosk-room-badge">📍 ${escapeHtml(l.classroom || 'Кабинет не указан')}</span>
       </div>
-      <h3 class="kiosk-live-subject" title="${fullSubj}">${fullSubj}</h3>
+      <h3 class="kiosk-live-subject" title="${escapeHtml(fullSubj)}">${escapeHtml(fullSubj)}</h3>
       <div class="kiosk-live-teacher">
         <span>👨‍🏫</span>
-        <span>${l.teacher}</span>
+        <span>${escapeHtml(l.teacher)}</span>
       </div>
       <div class="kiosk-live-time">
-        <span>⏰ ${formatLessonTime(l)}</span>
-        <span class="kiosk-lesson-num">#${l.lessonNumber} пара</span>
+        <span>⏰ ${escapeHtml(formatLessonTime(l))}</span>
+        <span class="kiosk-lesson-num">#${escapeHtml(l.lessonNumber)} пара</span>
       </div>
     </div>`;
   }).join('');
@@ -142,8 +143,8 @@ export function renderKioskScheduleModalContent({
           <div class="kiosk-live-banner is-active">
             <span class="kiosk-live-banner-pulse">🔴</span>
             <div class="kiosk-live-banner-content">
-              <div class="kiosk-live-banner-title">СЕЙЧАС ИДЁТ ${bellStatus.currentLessonNum}-я ПАРА (до ${bellStatus.bell?.endTime}, осталось ${bellStatus.minutesLeft} мин)</div>
-              <div class="kiosk-live-banner-sub"><strong>${fullSubj}</strong> • ${otherInfo} • 📍 ${liveLesson.classroom || 'Кабинет не указан'}</div>
+              <div class="kiosk-live-banner-title">СЕЙЧАС ИДЁТ ${bellStatus.currentLessonNum}-я ПАРА (до ${escapeHtml(bellStatus.bell?.endTime)}, осталось ${bellStatus.minutesLeft} мин)</div>
+              <div class="kiosk-live-banner-sub"><strong>${escapeHtml(fullSubj)}</strong> • ${escapeHtml(otherInfo)} • 📍 ${escapeHtml(liveLesson.classroom || 'Кабинет не указан')}</div>
             </div>
           </div>`;
       } else {
@@ -151,7 +152,7 @@ export function renderKioskScheduleModalContent({
           <div class="kiosk-live-banner is-idle">
             <span>☕</span>
             <div class="kiosk-live-banner-content">
-              <div class="kiosk-live-banner-title">СЕЙЧАС ИДЁТ ${bellStatus.currentLessonNum}-я ПАРА (до ${bellStatus.bell?.endTime})</div>
+              <div class="kiosk-live-banner-title">СЕЙЧАС ИДЁТ ${bellStatus.currentLessonNum}-я ПАРА (до ${escapeHtml(bellStatus.bell?.endTime)})</div>
               <div class="kiosk-live-banner-sub">Расписание на сегодня:</div>
             </div>
           </div>`;
@@ -165,8 +166,8 @@ export function renderKioskScheduleModalContent({
           <div class="kiosk-live-banner is-break">
             <span class="kiosk-live-banner-pulse">⏳</span>
             <div class="kiosk-live-banner-content">
-              <div class="kiosk-live-banner-title">СЕЙЧАС ПЕРЕМЕНА (до ${bellStatus.bell?.startTime}, осталось ${bellStatus.minutesLeft} мин)</div>
-              <div class="kiosk-live-banner-sub">СЛЕДУЮЩАЯ ПАРА #${bellStatus.targetLessonNum} (в ${bellStatus.bell?.startTime}): <strong>${fullSubj}</strong> • ${otherInfo} • 📍 ${nextLesson.classroom || 'Кабинет не указан'}</div>
+              <div class="kiosk-live-banner-title">СЕЙЧАС ПЕРЕМЕНА (до ${escapeHtml(bellStatus.bell?.startTime)}, осталось ${bellStatus.minutesLeft} мин)</div>
+              <div class="kiosk-live-banner-sub">СЛЕДУЮЩАЯ ПАРА #${bellStatus.targetLessonNum} (в ${escapeHtml(bellStatus.bell?.startTime)}): <strong>${escapeHtml(fullSubj)}</strong> • ${escapeHtml(otherInfo)} • 📍 ${escapeHtml(nextLesson.classroom || 'Кабинет не указан')}</div>
             </div>
           </div>`;
       } else {
@@ -174,7 +175,7 @@ export function renderKioskScheduleModalContent({
           <div class="kiosk-live-banner is-break">
             <span>⏳</span>
             <div class="kiosk-live-banner-content">
-              <div class="kiosk-live-banner-title">СЕЙЧАС ПЕРЕМЕНА (до ${bellStatus.bell?.startTime}, осталось ${bellStatus.minutesLeft} мин)</div>
+              <div class="kiosk-live-banner-title">СЕЙЧАС ПЕРЕМЕНА (до ${escapeHtml(bellStatus.bell?.startTime)}, осталось ${bellStatus.minutesLeft} мин)</div>
               <div class="kiosk-live-banner-sub">Следующая пара по расписанию звонков: #${bellStatus.targetLessonNum}.</div>
             </div>
           </div>`;
@@ -185,7 +186,7 @@ export function renderKioskScheduleModalContent({
           <span>⏰</span>
           <div class="kiosk-live-banner-content">
             <div class="kiosk-live-banner-title">ЗАНЯТИЯ ЕЩЁ НЕ НАЧАЛИСЬ</div>
-            <div class="kiosk-live-banner-sub">Первая пара начнётся в ${bellStatus.bell?.startTime || '08:00'}. Расписание на сегодня:</div>
+            <div class="kiosk-live-banner-sub">Первая пара начнётся в ${escapeHtml(bellStatus.bell?.startTime || '08:00')}. Расписание на сегодня:</div>
           </div>
         </div>`;
     } else if (bellStatus.status === 'after') {
@@ -218,7 +219,7 @@ export function renderKioskScheduleModalContent({
       <div class="kiosk-empty-box col-span-full">
         <div class="kiosk-empty-icon">☕</div>
         <div class="kiosk-empty-title">Занятий нет</div>
-        <p class="kiosk-empty-text">Для ${titleName} в выбранный период (${activeDayFilter === 'today' ? 'сегодня' : activeDayFilter === 'tomorrow' ? 'завтра' : 'на неделю'}) пар не запланировано.</p>
+        <p class="kiosk-empty-text">Для ${escapeHtml(titleName)} в выбранный период (${activeDayFilter === 'today' ? 'сегодня' : activeDayFilter === 'tomorrow' ? 'завтра' : 'на неделю'}) пар не запланировано.</p>
         <div class="kiosk-empty-actions">
           ${activeDayFilter !== 'tomorrow' ? '<button type="button" class="kiosk-day-pill" data-target-day="tomorrow">📅 На завтра</button>' : ''}
           ${activeDayFilter !== 'all' ? '<button type="button" class="kiosk-day-pill" data-target-day="all">🗓 На всю неделю</button>' : ''}
@@ -242,20 +243,20 @@ export function renderKioskScheduleModalContent({
       ? `<span class="kiosk-next-tag-active">⏳ СЛЕДУЮЩАЯ ПАРА</span>`
       : '';
     const otherInfo = entityType === 'group'
-      ? `<span class="kiosk-teacher-name">👨‍🏫 ${l.teacher}</span>`
-      : `<span class="kiosk-group-badge">Группа ${l.group}</span>`;
+      ? `<span class="kiosk-teacher-name">👨‍🏫 ${escapeHtml(l.teacher)}</span>`
+      : `<span class="kiosk-group-badge">Группа ${escapeHtml(l.group)}</span>`;
 
     return `
       <div class="${cardClass}">
         <div class="kiosk-lesson-card-top">
           <div class="flex items-center gap-2">
-            <span class="kiosk-lesson-badge">#${l.lessonNumber} пара</span>
+            <span class="kiosk-lesson-badge">#${escapeHtml(l.lessonNumber)} пара</span>
             ${badgeLive}
           </div>
-          <span class="kiosk-lesson-time">${formatLessonTime(l)}</span>
-          <span class="kiosk-room-badge">📍 ${l.classroom || 'Кабинет не указан'}</span>
+          <span class="kiosk-lesson-time">${escapeHtml(formatLessonTime(l))}</span>
+          <span class="kiosk-room-badge">📍 ${escapeHtml(l.classroom || 'Кабинет не указан')}</span>
         </div>
-        <h3 class="kiosk-lesson-subject" title="${fullSubj}">${fullSubj}</h3>
+        <h3 class="kiosk-lesson-subject" title="${escapeHtml(fullSubj)}">${escapeHtml(fullSubj)}</h3>
         <div class="kiosk-lesson-footer">
           ${otherInfo}
           ${activeDayFilter === 'all' ? `<span class="kiosk-day-badge">${DAY_NAMES[l.dayOfWeek]}</span>` : ''}
@@ -278,10 +279,10 @@ export function renderKioskBellsCards() {
         return `
           <div class="kiosk-bell-card ${isActive ? 'active-bell' : ''}">
             <div class="kiosk-bell-num">
-              <span>Пара #${b.lessonNumber}</span>
+              <span>Пара #${escapeHtml(b.lessonNumber)}</span>
               ${isActive ? '<span class="kiosk-bell-live-tag">🔴 ИДЁТ СЕЙЧАС</span>' : ''}
             </div>
-            <div class="kiosk-bell-time-range">${b.startTime} — ${b.endTime}</div>
+            <div class="kiosk-bell-time-range">${escapeHtml(b.startTime)} — ${escapeHtml(b.endTime)}</div>
           </div>
         `;
       }).join('')}

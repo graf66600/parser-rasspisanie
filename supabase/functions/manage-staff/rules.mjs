@@ -1,0 +1,41 @@
+export const roles = ['teacher', 'dispatcher', 'admin'];
+export const internalDomain = 'staff.schedule.invalid';
+const cyrillic = Object.fromEntries(Array.from('абвгдеёжзийклмнопрстуфхцчшщъыьэюяіїєґ')
+  .map((letter, index) => [letter, 'a b v g d e yo zh z i y k l m n o p r s t u f kh ts ch sh shch _ y _ e yu ya i yi ye g'
+    .split(' ')[index]]));
+
+export function loginBase(surname) {
+  return Array.from(surname.toLowerCase().normalize('NFD').replace(/е\u0308/g, 'ё').replace(/и\u0306/g, 'й')
+    .replace(/і\u0308/g, 'ї')).map(letter => cyrillic[letter] ?? letter).join('')
+    .replace(/[^a-z]/g, '').slice(0, 45);
+}
+
+export function issuePassword() {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return 'Aa9!' + Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export const isUuid = value => typeof value === 'string'
+  && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+export const isOwner = (configured, user) => isUuid(configured) && user?.id === configured && !user.is_anonymous;
+
+export function sessionId(token) {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return isUuid(payload.session_id) ? payload.session_id : null;
+  } catch {
+    return null;
+  }
+}
+
+export function accountFields(input) {
+  const surname = typeof input.surname === 'string' ? input.surname.trim().normalize('NFC') : '';
+  const scheduleLabel = input.scheduleLabel == null ? null : String(input.scheduleLabel).trim();
+  if (!/^[\p{L}]+(?:[ ’'\u2010-][\p{L}]+)*$/u.test(surname)
+    || surname.length > 120 || !loginBase(surname) || !roles.includes(input.role)
+    || !validLabel(scheduleLabel)) return null;
+  return { surname, scheduleLabel, role: input.role };
+}
+
+export const validLabel = value => value === null || (typeof value === 'string' &&
+  value.length > 0 && value.length <= 120 && !/[,;/\p{Cc}]/u.test(value));

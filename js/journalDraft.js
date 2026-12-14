@@ -3,9 +3,10 @@ import { state } from './state.js';
 import { normalizeGroup, normalizeTeacher, normalizeSubgroup, matchesJournalTeacher } from './lessonProgress.js';
 
 import { normalizeStudentName, attendanceKey } from './attendanceUtils.js';
+import { accountStorageVersion } from './accountStorage.js';
 export { normalizeStudentName, attendanceKey } from './attendanceUtils.js';
 
-const contextKey = () => [normalizeTeacher(state.currentTeacher),
+const contextKey = () => [accountStorageVersion(), normalizeTeacher(state.currentTeacher),
   normalizeGroup(document.getElementById('journalGroupSelect')?.value),
   document.getElementById('journalDateInput')?.value,
   document.getElementById('journalLessonNumSelect')?.value].join('|');

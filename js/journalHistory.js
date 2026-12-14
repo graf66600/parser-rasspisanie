@@ -1,3 +1,5 @@
+import { escapeHtml } from './attendanceUtils.js';
+import { accountCanSync, accountStorageVersion, readAccountValue, writeAccountValue } from './accountStorage.js';
 // ==========================================================================
 // JOURNAL HISTORY: DETAILED LESSON CARDS & RECORD EDITING
 // ==========================================================================
@@ -9,12 +11,14 @@ import { isParserTestGroup, matchesJournalTeacher } from './lessonProgress.js';
 import { refreshOpenJournalSummary } from './journalSummaryView.js';
 import { createHistoryCardElement } from './journalCard.js';
 import { fetchRemoteJournal } from './supabaseSync.js';
+import { getSessionHeaders } from './supabaseClient.js';
 import { enqueueJournalDeletion, flushSyncQueue } from './syncQueue.js';
 import { getSyncQueue, getJournalTombstones, hasPendingJournalMutation, markJournalTombstone } from './syncStorage.js';
 import { mergeJournalLists } from './journalMerge.js';
 import { readLocalJournal, recoverQueuedJournal, ensureJournalRecovery, getJournalBaseline, rememberJournalBaseline, archiveJournalConflicts } from './journalRecovery.js';
 
 export function deleteJournalEntry(id) {
+  if (state.canUseJournal === false || state.isGuestMode) return;
   if (!confirm('Удалить эту запись занятия из журнала?')) return;
 
   try {
@@ -22,7 +26,7 @@ export function deleteJournalEntry(id) {
     enqueueJournalDeletion(id);
     markJournalTombstone(id);
     const entries = readLocalJournal().filter(entry => entry.id !== id);
-    localStorage.setItem('pwa_journal', JSON.stringify(entries));
+    writeAccountValue('pwa_journal', JSON.stringify(entries));
     state.journalEntries = entries;
   } catch (error) {
     alert('Не удалось сохранить удаление. Выгрузите резервную копию и освободите место.');
@@ -41,6 +45,8 @@ function entriesDiffer(left, right) {
 }
 
 export async function loadJournalHistory() {
+  if (state.canUseJournal === false) { renderJournalHistory(); return; }
+  const accountVersion = accountStorageVersion();
   let local;
   try { ensureJournalRecovery(); local = readLocalJournal(); } catch (error) {
     console.warn('Обновление журнала остановлено для сохранности данных:', error);
@@ -51,6 +57,7 @@ export async function loadJournalHistory() {
   }
   state.journalEntries = local;
   renderJournalHistory();
+  if (!accountCanSync()) return;
   let pendingAtStart;
   try { pendingAtStart = new Set(local.filter(entry => hasPendingJournalMutation(entry.id)).map(entry => entry.id)); }
   catch { return; }
@@ -61,7 +68,9 @@ export async function loadJournalHistory() {
     const api = async () => {
       if (isStaticHost) return null;
       try {
-        const res = await fetch(`./api/journal?teacher=${encodeURIComponent(currentTeacher)}`);
+        const headers = await getSessionHeaders(state.currentUser?.id);
+        if (accountVersion !== accountStorageVersion()) return null;
+        const res = await fetch(`./api/journal?teacher=${encodeURIComponent(currentTeacher)}`, { headers: headers || {} });
         if (!res.ok) return null;
         const data = await res.json();
         return data.success && Array.isArray(data.entries) ? data.entries : null;
@@ -70,7 +79,7 @@ export async function loadJournalHistory() {
     const [apiEntries, cloudEntries] = await Promise.all([
       api(), fetchRemoteJournal(currentTeacher).catch(() => null),
     ]);
-    if (!apiEntries && !cloudEntries) return;
+    if (accountVersion !== accountStorageVersion() || (!apiEntries && !cloudEntries)) return;
     const freshEntries = [...(apiEntries || []), ...(cloudEntries || [])];
 
     if (freshEntries) {
@@ -94,7 +103,7 @@ export async function loadJournalHistory() {
       // Only cloud reads are a cloud baseline. Never mark a conflicting version as accepted.
       const blocked = new Set(conflicts.map(item => item.id));
       rememberJournalBaseline((cloudEntries || []).filter(entry => !blocked.has(entry.id) && !pending.has(entry.id)));
-      localStorage.setItem('pwa_journal', JSON.stringify(merged));
+      writeAccountValue('pwa_journal', JSON.stringify(merged));
       state.journalEntries = merged;
       renderJournalHistory();
       if (typeof window !== 'undefined') window.dispatchEvent(new Event('pwa_journal_updated'));
@@ -118,7 +127,7 @@ export function renderJournalHistory() {
   if (teacherEntries.length === 0) {
     container.innerHTML = `
       <div class="history-empty-box">
-        Проведенных занятий (${currentTeacher}) пока не сохранено
+        Проведенных занятий (${escapeHtml(currentTeacher)}) пока не сохранено
       </div>`;
     return;
   }

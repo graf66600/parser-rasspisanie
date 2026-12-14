@@ -5,7 +5,7 @@ import { state, initLocalState, loadSchedule, loadTeachers, loadStudents, loadCu
 import { renderSchedule, setupDayFilterButtons, renderBells } from './js/scheduleView.js';
 import { updateJournalStudents, autoFillTopicForGroup, loadJournalHistory, setupJournalListeners, loadEntryToForm, findExistingJournalEntry, renderJournalHistory, saveCurrentJournalEntry } from './js/journalView.js';
 import { hasUnsavedJournalMarks, resetJournalDraft } from './js/journalDraft.js';
-import { setupMissingLessons, renderScheduleCompletion } from './js/scheduleCompletionView.js';
+import { setupMissingLessons } from './js/scheduleCompletionView.js';
 import { renderManageStudents, setupStudentsListeners } from './js/studentsView.js';
 import { setupUploadListeners } from './js/uploadView.js';
 import { openJournalSummary, setupSummaryListeners } from './js/journalSummaryView.js';
@@ -20,6 +20,7 @@ import { fetchRemoteSubgroups } from './js/studentSubgroups.js';
 import { setupJournalSafety } from './js/journalSafetyView.js';
 import { flushSyncQueue } from './js/syncQueue.js';
 import { matchingGroupOption, effectiveSubgroup } from './js/lessonProgress.js';
+import { canOpenUsers, openUsers, setupUsers } from './js/staffView.js';
 
 // Инициализация PWA и Service Worker с безопасной фоновой регистрацией
 if ('serviceWorker' in navigator) {
@@ -94,11 +95,13 @@ const tabs = {
   tabStudents: document.getElementById('tabStudents'),
   tabUpload: document.getElementById('tabUpload'),
   tabBells: document.getElementById('tabBells'),
+  tabUsers: document.getElementById('tabUsers'),
 };
 
 const navButtons = document.querySelectorAll('.tab-nav-btn');
 
 export function switchTab(tabId) {
+  if (tabId === 'tabUsers' && !canOpenUsers()) return;
   const currentTab = Object.keys(tabs).find((id) => tabs[id] && !tabs[id].classList.contains('hidden'));
   if (!checkCanSwitchTab(tabId, currentTab)) return;
   Object.keys(tabs).forEach((id) => {
@@ -125,6 +128,8 @@ export function switchTab(tabId) {
     renderManageStudents(updateJournalStudents);
   } else if (tabId === 'tabBells') {
     renderBells();
+  } else if (tabId === 'tabUsers') {
+    void openUsers();
   }
 }
 
@@ -191,16 +196,31 @@ async function initApp() {
   setupNotifications();
   setupJournalListeners();
   setupSummaryListeners();
-  setupAuthListeners(() => {
+  setupUsers(() => {
+    if (tabs.tabUsers && !tabs.tabUsers.classList.contains('hidden')) switchTab('tabSchedule');
+  });
+  function selectAccountSchedule() {
+    const preferred = state.preferredSchedule;
+    if (!preferred || !state.teachersList.includes(preferred)) return;
+    state.preferredSchedule = null;
+    if (state.currentTeacher !== preferred) {
+      void loadSchedule(() => renderSchedule(onOpenLessonInJournal), preferred);
+    }
+  }
+  window.addEventListener('pwa_account_changed', () => {
     updateAuthModeUI();
-    renderScheduleCompletion();
-    if (!state.currentUser || state.isGuestMode) return;
+    selectAccountSchedule();
+    document.getElementById('journalSummaryModal')?.classList.add('hidden');
+    renderJournalHistory();
     loadStudents(() => {
       populateGroupSelects(updateJournalStudents);
       renderManageStudents(updateJournalStudents);
     });
-    loadJournalHistory();
+    void loadJournalHistory();
+    void flushSyncQueue();
+    fetchRemoteSubgroups().then(subgroups => { if (subgroups) updateJournalStudents(); });
   });
+  setupAuthListeners();
   updateAuthModeUI();
   setupRealtimeSubscription(() => {
     renderSchedule(onOpenLessonInJournal);
@@ -238,19 +258,20 @@ async function initApp() {
     });
   });
 
-  // Слушатель переключения преподавателя (мульти-парсер с PIN-защитой)
-  document.getElementById('teacherSelect')?.addEventListener('change', (e) => {
+  document.getElementById('teacherSelect')?.addEventListener('change', async (e) => {
     const selected = e.target.value;
-    promptTeacherAuth(selected, async () => {
-      await loadSchedule(() => renderSchedule(onOpenLessonInJournal), selected);
-      populateGroupSelects(updateJournalStudents);
-      updateJournalStudents();
-      loadJournalHistory();
-      const g = document.getElementById('journalGroupSelect')?.value;
-      const l = document.getElementById('journalLessonNumSelect')?.value;
-      autoFillTopicForGroup(g, l);
-      updateAuthModeUI();
-    });
+    if (state.canUseJournal && hasUnsavedJournalMarks() && !await saveCurrentJournalEntry({ silent: true }).then(result => result.saved)) {
+      e.target.value = state.currentTeacher;
+      return;
+    }
+    await loadSchedule(() => renderSchedule(onOpenLessonInJournal), selected);
+    populateGroupSelects(updateJournalStudents);
+    updateJournalStudents();
+    void loadJournalHistory();
+    const g = document.getElementById('journalGroupSelect')?.value;
+    const l = document.getElementById('journalLessonNumSelect')?.value;
+    autoFillTopicForGroup(g, l);
+    updateAuthModeUI();
   });
 
 
@@ -272,7 +293,7 @@ async function initApp() {
 
   // 3. Фоновое параллельное обновление данных по сети
   Promise.allSettled([
-    loadTeachers(),
+    loadTeachers().then(selectAccountSchedule),
     loadSchedule(() => renderSchedule(onOpenLessonInJournal)),
     loadStudents(() => populateGroupSelects(updateJournalStudents)),
     loadCurriculum(() => {

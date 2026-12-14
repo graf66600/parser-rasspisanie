@@ -13,6 +13,7 @@ import { handleScheduleRoutes } from './server/routes/scheduleRoutes.js';
 import { handleStudentRoutes } from './server/routes/studentRoutes.js';
 import { handleJournalRoutes } from './server/routes/journalRoutes.js';
 import { findLatestScheduleFile } from './services/scheduleFileHelper.js';
+import { canAccessRecords, protectedRoute } from './server/recordAccess.js';
 
 export class WebAppServer {
   private server: http.Server;
@@ -87,6 +88,13 @@ export class WebAppServer {
 
     try {
       if (pathname.startsWith('/api/')) {
+        if (protectedRoute(pathname, req.method)) {
+          res.setHeader('Cache-Control', 'private, no-store');
+          if (!await canAccessRecords(req)) {
+            sendError(res, 'Требуется доступ владельца', 403);
+            return;
+          }
+        }
         const scheduleHandled = await handleScheduleRoutes(req, res, pathname, parsedUrl, this.storage, this.defaultUserId);
         if (scheduleHandled) return;
 

@@ -10,7 +10,7 @@ import { SUPABASE_URL, getSessionHeaders, getSupabaseClient } from './supabaseCl
 import { hasPendingJournalMutation } from './syncStorage.js';
 import { ensureJournalRecovery, archiveJournalConflicts } from './journalRecovery.js';
 export { SUPABASE_URL, SUPABASE_ANON_KEY, getSupabaseClient } from './supabaseClient.js';
-export { signUpWithSupabase, signInWithSupabase, signOutFromSupabase, restoreSupabaseSession } from './supabaseAuth.js';
+export { signInWithSupabase, signOutFromSupabase, restoreSupabaseSession } from './supabaseAuth.js';
 export { fetchRemoteJournal, pushJournalEntryToCloud, deleteJournalEntryFromCloud, fetchRemoteStudents, pushStudentToCloud, pushBulkStudentsToCloud, deleteStudentFromCloud } from './cloudRecords.js';
 
 let realtimeScheduleChannel = null;

@@ -79,7 +79,7 @@ export function updateJournalStudents() {
       initialBadgeClass = 'student-badge badge-excused';
     }
 
-    const disabled = state.isGuestMode ? 'disabled' : '';
+    const disabled = state.isGuestMode || state.canUseJournal === false ? 'disabled' : '';
     row.innerHTML = `
       <div class="student-header">
         <div class="student-info">
@@ -123,7 +123,7 @@ export function updateJournalStudents() {
     }
 
     row.querySelector('.subgroup-toggle-badge')?.addEventListener('click', (e) => {
-      if (state.isGuestMode) return;
+      if (state.isGuestMode || state.canUseJournal === false) return;
       e.preventDefault();
       e.stopPropagation();
       const nextSub = item.subgroup === 1 ? 2 : 1;
@@ -135,7 +135,7 @@ export function updateJournalStudents() {
     const btns = row.querySelectorAll('.status-btn');
     btns.forEach((b) => {
       b.addEventListener('click', () => {
-        if (state.isGuestMode) return;
+        if (state.isGuestMode || state.canUseJournal === false) return;
         btns.forEach((other) => other.classList.remove('active'));
         b.classList.add('active');
         const val = b.getAttribute('data-val');
@@ -158,7 +158,7 @@ export function updateJournalStudents() {
     });
 
     row.querySelector('.grade-select')?.addEventListener('change', () => {
-      if (state.isGuestMode) return;
+        if (state.isGuestMode || state.canUseJournal === false) return;
       captureJournalMarks();
       markJournalDirty();
       markJournalMarksEdited();

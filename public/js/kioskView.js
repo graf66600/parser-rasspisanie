@@ -1,3 +1,4 @@
+import { escapeHtml } from './attendanceUtils.js';
 // ==========================================================================
 // KIOSK VIEW CONTROLLER (Управление интерактивным табло 43″)
 // ==========================================================================
@@ -164,7 +165,7 @@ function renderKioskGroups() {
     loadAllSchedulesData().then(() => { if (currentKioskSubtab === 'groups') renderKioskGroups(); });
     return;
   }
-  grid.innerHTML = groups.map((g) => `<button type="button" class="kiosk-group-tile" data-group="${g}"><span class="kiosk-group-tile-sub">Группа</span><span class="kiosk-group-tile-name">${g}</span></button>`).join('');
+  grid.innerHTML = groups.map((g) => `<button type="button" class="kiosk-group-tile" data-group="${escapeHtml(g)}"><span class="kiosk-group-tile-sub">Группа</span><span class="kiosk-group-tile-name">${escapeHtml(g)}</span></button>`).join('');
 }
 
 function renderKioskTeachers() {
@@ -176,7 +177,7 @@ function renderKioskTeachers() {
     loadAllSchedulesData().then(() => { if (currentKioskSubtab === 'teachers') renderKioskTeachers(); });
     return;
   }
-  grid.innerHTML = teachers.map((t) => `<button type="button" class="kiosk-teacher-tile" data-teacher="${t}"><span class="kiosk-teacher-icon">👨‍🏫</span><span class="kiosk-teacher-name">${t}</span></button>`).join('');
+  grid.innerHTML = teachers.map((t) => `<button type="button" class="kiosk-teacher-tile" data-teacher="${escapeHtml(t)}"><span class="kiosk-teacher-icon">👨‍🏫</span><span class="kiosk-teacher-name">${escapeHtml(t)}</span></button>`).join('');
 }
 
 export function openKioskScheduleModal(type, name) {

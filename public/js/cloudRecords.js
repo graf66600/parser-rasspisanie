@@ -1,3 +1,4 @@
+import { accountStorageVersion, readAccountValue, writeAccountValue } from './accountStorage.js';
 import { state } from './state.js';
 import { SUPABASE_URL, getSessionHeaders } from './supabaseClient.js';
 import { checkedFetch } from './syncTransport.js';
@@ -5,7 +6,10 @@ import { mergeJournalEntry } from './journalMerge.js';
 import { ensureJournalRecovery, archiveJournalConflicts, getJournalBaseline, rememberJournalBaseline } from './journalRecovery.js';
 
 async function requireCloudSession() {
-  const headers = await getSessionHeaders();
+  const accountVersion = accountStorageVersion();
+  const headers = state.currentUser && state.canUseJournal !== false
+    ? await getSessionHeaders(state.currentUser.id) : null;
+  if (accountVersion !== accountStorageVersion()) throw new Error('Сеанс изменился.');
   if (headers) return headers;
   const error = new Error('Для синхронизации журнала и списка студентов войдите в аккаунт.');
   error.code = 'CLOUD_AUTH_REQUIRED';
@@ -53,12 +57,14 @@ export async function fetchRemoteJournal(teacherName) {
 }
 
 export async function pushJournalEntryToCloud(entry, isCurrent = () => true) {
+  const accountVersion = accountStorageVersion();
   const original = JSON.stringify(entry);
   ensureJournalRecovery();
   const headers = await requireCloudSession();
   const response = await checkedFetch(`${SUPABASE_URL}/rest/v1/journal_entries?id=eq.${encodeURIComponent(entry.id)}&select=*`, { headers });
   const existing = await response.json();
   if (!Array.isArray(existing)) throw new Error('Облако вернуло неизвестный формат журнала');
+  if (accountVersion !== accountStorageVersion() || !isCurrent()) throw new Error('Сеанс или запись изменились.');
   const stored = existing[0];
   const remote = stored ? journalRowToEntry(stored) : null;
   const merged = mergeJournalEntry(entry, remote, getJournalBaseline()[entry.id], true);
@@ -98,6 +104,7 @@ export async function pushJournalEntryToCloud(entry, isCurrent = () => true) {
     }
     const endpoint = `${SUPABASE_URL}/rest/v1/journal_entries`;
     const saveRow = async payload => {
+      if (accountVersion !== accountStorageVersion() || !isCurrent()) throw new Error('Сеанс или запись изменились.');
       const url = stored ? `${endpoint}?id=eq.${encodeURIComponent(row.id)}&revision=eq.${encodeURIComponent(stored.revision)}&select=id` : endpoint;
       try {
         const saved = await checkedFetch(url, {
@@ -123,12 +130,12 @@ export async function pushJournalEntryToCloud(entry, isCurrent = () => true) {
       const { subgroup, ...wholeGroupRow } = row;
       await saveRow(wholeGroupRow);
     }
-    if (isCurrent()) {
-      const saved = JSON.parse(localStorage.getItem('pwa_journal') || '[]');
+    if (accountVersion === accountStorageVersion() && isCurrent()) {
+      const saved = JSON.parse(readAccountValue('pwa_journal') || '[]');
       const index = saved.findIndex(item => item.id === entry.id && JSON.stringify(item) === original);
       if (index >= 0) {
         saved[index] = entry;
-        localStorage.setItem('pwa_journal', JSON.stringify(saved));
+        writeAccountValue('pwa_journal', JSON.stringify(saved));
         state.journalEntries = saved;
       }
       rememberJournalBaseline([entry]);

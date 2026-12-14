@@ -18,6 +18,13 @@ async function loadView(file, state, document, stored = [], { now, remote, stati
   });
   const noop = () => {};
   const dependencies = {
+    './accountStorage.js': {
+      accountCanSync: () => true, accountStorageVersion: () => 0,
+      readAccountValue: key => storage.get(key) ?? null,
+      writeAccountValue: (key, value) => storage.set(key, value),
+      accountHasRecords: () => true,
+    },
+    './supabaseClient.js': { getSessionHeaders: async () => null },
     './state.js': {
       state, PWA_VERSION: 'test', isStaticHost: staticHost,
       DAY_NAMES: { 1: 'Понедельник', 4: 'Четверг', 5: 'Пятница' },
@@ -43,11 +50,15 @@ async function loadView(file, state, document, stored = [], { now, remote, stati
     },
   };
   const linked = [];
+  const loaded = new Map();
   const module = new SourceTextModule(readFileSync(file, 'utf8'), { context });
   module._linked = linked;
   await module.link(name => {
-    if (['./scheduleDates.js', './scheduleSlots.js', './journalMerge.js', './journalRecovery.js'].includes(name)) {
-      return new SourceTextModule(readFileSync('js/' + name.slice(2), 'utf8'), { context });
+    if (loaded.has(name)) return loaded.get(name);
+    if (['./scheduleDates.js', './scheduleSlots.js', './journalMerge.js', './journalRecovery.js', './attendanceUtils.js'].includes(name)) {
+      const dependency = new SourceTextModule(readFileSync('js/' + name.slice(2), 'utf8'), { context });
+      loaded.set(name, dependency);
+      return dependency;
     }
     const values = dependencies[name];
     assert.ok(values, `Unexpected dependency: ${name}`);
@@ -55,6 +66,7 @@ async function loadView(file, state, document, stored = [], { now, remote, stati
       for (const [key, value] of Object.entries(values)) this.setExport(key, value);
     }, { context });
     linked.push(sm);
+    loaded.set(name, sm);
     return sm;
   });
   await module.evaluate();

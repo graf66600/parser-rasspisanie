@@ -4,10 +4,10 @@ const { readFileSync } = require('node:fs');
 const { createContext, SourceTextModule, SyntheticModule } = require('node:vm');
 
 async function setup({ fetch = async () => ({ ok: true }), staticHost = true, initial = [], remoteRows = [], signedIn = true } = {}) {
-  const storage = new Map([['pwa_sync_queue', JSON.stringify(initial)]]);
+  const storage = new Map([['pwa_sync_queue:account:cloud:test', JSON.stringify(initial)]]);
   const context = createContext({ AbortController, setTimeout, clearTimeout,
     window: { supabase: { createClient: () => ({ auth: { getSession: async () => ({
-      data: { session: signedIn ? { access_token: 'test-session' } : null },
+      data: { session: signedIn ? { access_token: 'test-session', user: { id: 'tester' } } : null },
     }) } }) } },
     fetch: async (url, options) => !options?.method
       ? { ok: true, json: async () => remoteRows } : fetch(url, options),
@@ -18,7 +18,8 @@ async function setup({ fetch = async () => ({ ok: true }), staticHost = true, in
     if (modules.has(name)) return modules.get(name);
     let module;
     if (name === './state.js' || name === './cacheHelper.js') {
-      const values = name === './state.js' ? { state: { currentTeacher: 'Тест' } } : { isStaticHost: staticHost };
+      const values = name === './state.js'
+        ? { state: { currentTeacher: 'Тест', currentUser: { id: 'tester' } } } : { isStaticHost: staticHost };
       module = new SyntheticModule(Object.keys(values), function () {
         for (const [key, value] of Object.entries(values)) this.setExport(key, value);
       }, { context });
@@ -31,7 +32,9 @@ async function setup({ fetch = async () => ({ ok: true }), staticHost = true, in
   await queue.evaluate();
   const records = modules.get('./cloudRecords.js').namespace;
   const persistence = modules.get('./syncStorage.js').namespace;
-  return { ...queue.namespace, records, persistence, storage, context };
+  const account = modules.get('./accountStorage.js').namespace;
+  account.selectAccountStorage('cloud:test');
+  return { ...queue.namespace, records, persistence, storage, context, account };
 }
 
 test('cloud records without a lesson type leave the saved classification intact', async () => {
@@ -39,6 +42,25 @@ test('cloud records without a lesson type leave the saved classification intact'
   const legacy = records.journalRowToEntry({ id: 'old', type: null });
   assert.equal(Object.hasOwn(legacy, 'type'), false);
   assert.equal(records.journalRowToEntry({ type: 'theory' }).type, 'theory');
+});
+
+test('switching accounts during delivery preserves the original queue and the guest and second account see no legacy records', async () => {
+  let finish;
+  const app = await setup({ fetch: () => new Promise(resolve => { finish = resolve; }) });
+  app.storage.set('pwa_sync_queue', JSON.stringify([{ id: 'legacy', type: 'journal' }]));
+  app.enqueueJournalEntry({ id: 'a' });
+  const pending = app.flushSyncQueue();
+  while (!finish) await new Promise(resolve => setImmediate(resolve));
+  app.account.selectAccountStorage('guest');
+  assert.equal(app.getSyncQueue().length, 0);
+  app.account.selectAccountStorage('cloud:other');
+  app.enqueueJournalEntry({ id: 'a' });
+  finish({ ok: true });
+  await pending;
+  assert.equal(app.getSyncQueue().length, 1);
+  app.account.selectAccountStorage('cloud:test');
+  assert.equal(app.getSyncQueue().length, 1);
+  assert.equal(JSON.parse(app.storage.get('pwa_sync_queue'))[0].id, 'legacy');
 });
 
 test('locked cloud calls keep queued journal edits and do not send anonymous requests', async () => {
@@ -175,7 +197,7 @@ test('different cloud marks block upload and retain both versions for recovery',
   await app.flushSyncQueue();
   assert.equal(writes, 0);
   assert.equal(app.getSyncQueue().length, 1);
-  const conflicts = JSON.parse(app.storage.get('pwa_journal_conflicts'));
+  const conflicts = JSON.parse(app.storage.get('pwa_journal_conflicts:account:cloud:test'));
   assert.equal(conflicts[0].local.attendance.A.grade, '5');
   assert.equal(conflicts[0].remote.attendance.A.grade, '3');
 });

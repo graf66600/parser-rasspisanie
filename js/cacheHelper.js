@@ -1,10 +1,11 @@
+import { removeAccountValue } from './accountStorage.js';
 // ==========================================================================
 // PWA CACHE AND NETWORK HELPERS
 // ==========================================================================
 
 import { ensureJournalRecovery } from './journalRecovery.js';
 
-export const PWA_VERSION = 'v84';
+export const PWA_VERSION = 'v85';
 
 export const isStaticHost = typeof window !== 'undefined' && (
   window.location.hostname.includes('github.io') ||
@@ -44,11 +45,12 @@ export function compareGroupNames(a = '', b = '') {
   return pa.suffix.localeCompare(pb.suffix, 'ru');
 }
 
-export async function safeFetchJson(url, timeoutMs = 4000) {
+export async function safeFetchJson(url, timeoutMs = 4000, options = {}) {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const res = await fetch(url, {
+      ...options,
       cache: 'no-cache',
       signal: controller.signal,
     });
@@ -68,7 +70,7 @@ export async function clearPwaCacheAndReload() {
     localStorage.removeItem('pwa_kiosk_schedules_all');
     localStorage.removeItem('pwa_kiosk_groups_cache');
     localStorage.removeItem('pwa_custom_curriculum');
-    localStorage.removeItem('pwa_custom_students');
+    removeAccountValue('pwa_custom_students');
     localStorage.removeItem('pwa_version');
 
     if ('caches' in window) {

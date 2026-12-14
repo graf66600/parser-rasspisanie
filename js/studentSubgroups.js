@@ -1,3 +1,4 @@
+import { accountStorageVersion, readAccountValue, writeAccountValue } from './accountStorage.js';
 // ==========================================================================
 // STUDENT SUBGROUPS MANAGEMENT & CLOUD SYNC
 // ==========================================================================
@@ -14,7 +15,7 @@ function normalizeGroupName(group) {
 export function initStudentSubgroups() {
   if (!state.studentSubgroups) {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
+      const stored = readAccountValue(STORAGE_KEY);
       state.studentSubgroups = stored ? JSON.parse(stored) : {};
     } catch (e) {
       state.studentSubgroups = {};
@@ -151,15 +152,16 @@ export function invertGroupSubgroups(group, studentsList = []) {
 
 function saveSubgroupsLocally() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.studentSubgroups));
+    writeAccountValue(STORAGE_KEY, JSON.stringify(state.studentSubgroups));
   } catch (e) {}
 }
 
 export async function pushSubgroupsToCloud() {
-  if (typeof window === 'undefined' || !navigator.onLine) return;
+  if (state.canUseJournal === false || typeof window === 'undefined' || !navigator.onLine) return;
   try {
-    const headers = await getSessionHeaders();
-    if (!headers) return;
+    const accountVersion = accountStorageVersion();
+    const headers = await getSessionHeaders(state.currentUser?.id);
+    if (!headers || accountVersion !== accountStorageVersion()) return;
     await fetch(`${SUPABASE_URL}/rest/v1/app_metadata?on_conflict=key`, {
       method: 'POST',
       headers: { ...headers, Prefer: 'resolution=merge-duplicates' },
@@ -173,14 +175,15 @@ export async function pushSubgroupsToCloud() {
 }
 
 export async function fetchRemoteSubgroups() {
-  if (typeof window === 'undefined' || !navigator.onLine) return null;
+  if (state.canUseJournal === false || typeof window === 'undefined' || !navigator.onLine) return null;
   try {
-    const headers = await getSessionHeaders();
-    if (!headers) return null;
+    const accountVersion = accountStorageVersion();
+    const headers = await getSessionHeaders(state.currentUser?.id);
+    if (!headers || accountVersion !== accountStorageVersion()) return null;
     const res = await fetch(`${SUPABASE_URL}/rest/v1/app_metadata?key=eq.student_subgroups&select=data`, { headers });
     if (!res.ok) return null;
     const rows = await res.json();
-    if (Array.isArray(rows) && rows[0]?.data) {
+    if (accountVersion === accountStorageVersion() && Array.isArray(rows) && rows[0]?.data) {
       const remote = rows[0].data;
       initStudentSubgroups();
       // Мержим удаленные настройки с локальными

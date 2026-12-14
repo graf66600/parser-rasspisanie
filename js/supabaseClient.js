@@ -25,10 +25,11 @@ export function getSupabaseClient() {
   return null;
 }
 
-export async function getSessionHeaders() {
+export async function getSessionHeaders(expectedUser) {
   const client = getSupabaseClient();
   if (!client) return null;
   const { data, error } = await client.auth.getSession();
+  if (expectedUser && data?.session?.user?.id !== expectedUser) return null;
   const token = data?.session?.access_token;
   return !error && token ? { ...HEADERS, Authorization: 'Bearer ' + token } : null;
 }

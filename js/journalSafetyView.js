@@ -1,3 +1,4 @@
+import { writeAccountValue } from './accountStorage.js';
 import { state } from './state.js';
 import { getSyncQueue, enqueueJournalEntry, flushSyncQueue, getSyncStatus } from './syncQueue.js';
 import { ensureJournalRecovery, getJournalConflicts, makeJournalBackup, readLocalJournal,
@@ -101,7 +102,7 @@ function showJournalConflicts() {
     }
     if (!choices.length) card.append(element('p', '', 'Облачная версия удалена или имеет старый формат. Локальные отметки оставлены. Для удаления используйте кнопку удаления занятия.'));
     const apply = element('button', 'journal-primary-button', choices.length ? 'Сохранить выбранные отметки' : 'Оставить запись с устройства');
-    apply.type = 'button'; apply.disabled = state.isGuestMode;
+    apply.type = 'button'; apply.disabled = state.isGuestMode || state.canUseJournal === false;
     apply.onclick = () => {
       try {
         const entries = readLocalJournal();
@@ -118,7 +119,7 @@ function showJournalConflicts() {
         if (conflict.remote) rememberJournalBaseline([conflict.remote]);
         enqueueJournalEntry(entry);
         entries[index] = entry;
-        localStorage.setItem('pwa_journal', JSON.stringify(entries));
+        writeAccountValue('pwa_journal', JSON.stringify(entries));
         state.journalEntries = entries;
         resolveJournalConflict(conflict.signature);
         dialog.close();

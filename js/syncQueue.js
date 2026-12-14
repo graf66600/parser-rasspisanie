@@ -5,6 +5,9 @@ import { isStaticHost } from './cacheHelper.js';
 import { checkedFetch } from './syncTransport.js';
 import { recoverQueuedJournal } from './journalRecovery.js';
 import { getSyncQueue, enqueueMutation, acknowledgeMutation, sameMutation } from './syncStorage.js';
+import { accountCanSync, accountStorageVersion } from './accountStorage.js';
+import { getSessionHeaders } from './supabaseClient.js';
+import { state } from './state.js';
 export { getSyncQueue } from './syncStorage.js';
 let isFlushing = false;
 let lastSyncError = '';
@@ -40,18 +43,22 @@ async function sendCloud(item) {
 }
 
 async function sendApi(item) {
+  const accountVersion = accountStorageVersion();
+  const headers = await getSessionHeaders(state.currentUser?.id) || { 'Content-Type': 'application/json' };
+  if (accountVersion !== accountStorageVersion()) throw new Error('Сеанс изменился.');
   if (item.type === 'journal') return item.action === 'delete'
-    ? checkedFetch(`./api/journal/${encodeURIComponent(item.id)}`, { method: 'DELETE' })
+    ? checkedFetch(`./api/journal/${encodeURIComponent(item.id)}`, { method: 'DELETE', headers })
     : checkedFetch('./api/journal/mark', { method: 'POST',
-      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item.entry) });
+      headers, body: JSON.stringify(item.entry) });
   if (item.type === 'student') return item.action === 'delete'
-    ? checkedFetch(`./api/students?group=${encodeURIComponent(item.group)}&student=${encodeURIComponent(item.name)}`, { method: 'DELETE' })
-    : checkedFetch('./api/students', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    ? checkedFetch(`./api/students?group=${encodeURIComponent(item.group)}&student=${encodeURIComponent(item.name)}`, { method: 'DELETE', headers })
+    : checkedFetch('./api/students', { method: 'POST', headers,
       body: JSON.stringify({ group: item.group, student: item.name }) });
 }
 
 export async function flushSyncQueue() {
-  if (isFlushing || !navigator.onLine) { renderSyncBadge(isFlushing); return; }
+  if (isFlushing || !navigator.onLine || !accountCanSync()) { renderSyncBadge(isFlushing); return; }
+  const accountVersion = accountStorageVersion();
   isFlushing = true;
   lastSyncError = '';
   renderSyncBadge(true);
@@ -59,6 +66,7 @@ export async function flushSyncQueue() {
     const queue = getSyncQueue();
     if (queue.some(item => item?.type === 'journal')) recoverQueuedJournal(queue);
     for (const item of queue) {
+      if (accountVersion !== accountStorageVersion()) break;
       if (isStaticHost && item.confirmed?.cloud) {
         acknowledgeMutation(item, null);
         continue;
@@ -69,9 +77,11 @@ export async function flushSyncQueue() {
       if (!item.confirmed?.cloud) {
         try {
           const sentEntry = await sendCloud(item);
+          if (accountVersion !== accountStorageVersion()) break;
           if (sentEntry?.id && item.type === 'journal') apiItem = { ...item, entry: sentEntry };
           acknowledgeMutation(item, isStaticHost ? null : 'cloud');
         } catch (error) {
+          if (accountVersion !== accountStorageVersion()) break;
           lastSyncError = error.message;
           console.warn('Облако не подтвердило запись; она остаётся в очереди:', error);
           if (isStaticHost && error.code === 'SYNC_NETWORK') break;
@@ -82,6 +92,7 @@ export async function flushSyncQueue() {
       if (!isStaticHost && !item.confirmed?.api) {
         try {
           await sendApi(apiItem);
+          if (accountVersion !== accountStorageVersion()) break;
           acknowledgeMutation(item, 'api');
         } catch (error) { lastSyncError = error.message; console.warn('API не подтвердил запись; она остаётся в очереди:', error); }
       }

@@ -1,10 +1,11 @@
+import { readAccountValue, writeAccountValue } from './accountStorage.js';
 // Durable outbox. Each version is acknowledged separately, never a stale snapshot.
 const KEY = 'pwa_sync_queue';
 const TOMBSTONE_KEY = 'pwa_journal_tombstones';
 let sequence = 0;
 
 export function getSyncQueue() {
-  const raw = localStorage.getItem(KEY);
+  const raw = readAccountValue(KEY);
   if (!raw) return [];
   const value = JSON.parse(raw);
   if (!Array.isArray(value)) throw new Error('Очередь имеет неизвестный формат. Сначала сохраните резервную копию.');
@@ -12,7 +13,7 @@ export function getSyncQueue() {
 }
 
 export function saveSyncQueue(queue) {
-  localStorage.setItem(KEY, JSON.stringify(queue));
+  writeAccountValue(KEY, JSON.stringify(queue));
 }
 
 export function enqueueMutation(item) {
@@ -52,7 +53,7 @@ export function hasPendingJournalMutation(id) {
 
 export function getJournalTombstones() {
   try {
-    const value = JSON.parse(localStorage.getItem(TOMBSTONE_KEY) || '{}');
+    const value = JSON.parse(readAccountValue(TOMBSTONE_KEY) || '{}');
     return value && typeof value === 'object' ? value : {};
   } catch { return {}; }
 }
@@ -60,11 +61,11 @@ export function getJournalTombstones() {
 export function markJournalTombstone(id) {
   const tombstones = getJournalTombstones();
   tombstones[id] = new Date().toISOString();
-  localStorage.setItem(TOMBSTONE_KEY, JSON.stringify(tombstones));
+  writeAccountValue(TOMBSTONE_KEY, JSON.stringify(tombstones));
 }
 
 export function clearJournalTombstone(id) {
   const tombstones = getJournalTombstones();
   delete tombstones[id];
-  localStorage.setItem(TOMBSTONE_KEY, JSON.stringify(tombstones));
+  writeAccountValue(TOMBSTONE_KEY, JSON.stringify(tombstones));
 }

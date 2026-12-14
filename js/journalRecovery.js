@@ -1,3 +1,4 @@
+import { accountHasRecords, readAccountValue, writeAccountValue } from './accountStorage.js';
 // Phone storage is not the repository. Snapshot it before any reconciliation.
 import { clearJournalTombstone, getJournalTombstones, markJournalTombstone } from './syncStorage.js';
 
@@ -6,7 +7,7 @@ const CONFLICT_KEY = 'pwa_journal_conflicts';
 const BASE_KEY = 'pwa_journal_cloud_baseline';
 
 function read(key, fallback) {
-  const raw = localStorage.getItem(key);
+  const raw = readAccountValue(key);
   return raw ? JSON.parse(raw) : fallback;
 }
 
@@ -45,15 +46,15 @@ export function recoverQueuedJournal(queue) {
   if (!changed) return entries;
   ensureJournalRecovery();
   const recovered = [...journal.values()];
-  localStorage.setItem('pwa_journal', JSON.stringify(recovered));
+  writeAccountValue('pwa_journal', JSON.stringify(recovered));
   return recovered;
 }
 
 export function ensureJournalRecovery() {
-  if (localStorage.getItem(RECOVERY_KEY)) return;
+  if (!accountHasRecords() || readAccountValue(RECOVERY_KEY)) return;
   const keys = ['pwa_journal', 'pwa_sync_queue', 'pwa_custom_students', 'pwa_student_subgroups', 'pwa_journal_tombstones'];
-  const values = Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)]));
-  localStorage.setItem(RECOVERY_KEY, JSON.stringify({ createdAt: new Date().toISOString(), values }));
+  const values = Object.fromEntries(keys.map(key => [key, readAccountValue(key)]));
+  writeAccountValue(RECOVERY_KEY, JSON.stringify({ createdAt: new Date().toISOString(), values }));
 }
 
 export function getJournalConflicts() {
@@ -71,14 +72,14 @@ export function archiveJournalConflicts(conflicts) {
       previous.push({ ...conflict, signature, capturedAt: new Date().toISOString() });
     }
   }
-  localStorage.setItem(CONFLICT_KEY, JSON.stringify(previous));
+  writeAccountValue(CONFLICT_KEY, JSON.stringify(previous));
 }
 
 export function resolveJournalConflict(signature) {
   const conflicts = getJournalConflicts().map(item => item.signature === signature
     ? { ...item, resolvedAt: new Date().toISOString() } : item);
   // Resolved versions remain in the recovery export; resolving never deletes history.
-  localStorage.setItem(CONFLICT_KEY, JSON.stringify(conflicts));
+  writeAccountValue(CONFLICT_KEY, JSON.stringify(conflicts));
 }
 
 export function getJournalBaseline() { return read(BASE_KEY, {}); }
@@ -86,12 +87,12 @@ export function getJournalBaseline() { return read(BASE_KEY, {}); }
 export function rememberJournalBaseline(entries) {
   const baseline = getJournalBaseline();
   for (const entry of entries) if (entry?.id) baseline[entry.id] = entry;
-  localStorage.setItem(BASE_KEY, JSON.stringify(baseline));
+  writeAccountValue(BASE_KEY, JSON.stringify(baseline));
 }
 
 export function makeJournalBackup() {
   const keys = ['pwa_journal', 'pwa_sync_queue', 'pwa_custom_students', 'pwa_student_subgroups',
     'pwa_journal_tombstones', RECOVERY_KEY, CONFLICT_KEY, BASE_KEY];
   return { format: 'college-journal-backup', version: 1, exportedAt: new Date().toISOString(),
-    values: Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)])) };
+    values: Object.fromEntries(keys.map(key => [key, readAccountValue(key)])) };
 }
