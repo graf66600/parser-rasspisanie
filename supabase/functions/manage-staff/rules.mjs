@@ -1,4 +1,3 @@
-export const roles = ['teacher', 'dispatcher', 'admin'];
 export const internalDomain = 'staff.schedule.invalid';
 const cyrillic = Object.fromEntries(Array.from('абвгдеёжзийклмнопрстуфхцчшщъыьэюяіїєґ')
   .map((letter, index) => [letter, 'a b v g d e yo zh z i y k l m n o p r s t u f kh ts ch sh shch _ y _ e yu ya i yi ye g'
@@ -41,9 +40,10 @@ export function accountFields(input) {
   const surname = typeof input.surname === 'string' ? input.surname.trim().normalize('NFC') : '';
   const scheduleLabel = input.scheduleLabel == null ? null : String(input.scheduleLabel).trim();
   if (!/^[\p{L}]+(?:[ ’'\u2010-][\p{L}]+)*$/u.test(surname)
-    || surname.length > 120 || !loginBase(surname) || !roles.includes(input.role)
+    || surname.length > 120 || !loginBase(surname)
+    || (input.role !== undefined && input.role !== 'teacher')
     || !validLabel(scheduleLabel)) return null;
-  return { surname, scheduleLabel, role: input.role };
+  return { surname, scheduleLabel };
 }
 
 export const validLabel = value => value === null || (typeof value === 'string' &&

@@ -5,7 +5,7 @@ import { removeAccountValue } from './accountStorage.js';
 
 import { ensureJournalRecovery } from './journalRecovery.js';
 
-export const PWA_VERSION = 'v85';
+export const PWA_VERSION = 'v86';
 
 export const isStaticHost = typeof window !== 'undefined' && (
   window.location.hostname.includes('github.io') ||

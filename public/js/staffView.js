@@ -2,8 +2,8 @@ import { state } from './state.js';
 import { SUPABASE_URL } from './supabaseClient.js';
 import { requestStaff } from './staffApi.js';
 import { downloadLegacyAccountData, hasLegacyAccountData } from './legacyAccountData.js';
+import { setOwnerAccess } from './accountState.js';
 
-const roleNames = { teacher: 'Преподаватель', dispatcher: 'Диспетчер', admin: 'Администратор' };
 const element = id => document.getElementById(id);
 let allowed = false;
 let requests;
@@ -11,11 +11,6 @@ let accounts = [];
 let saving = false;
 const resets = new Map();
 export const canOpenUsers = () => allowed && navigator.onLine && Boolean(state.currentUser);
-
-function roleOptions(select, selected = 'teacher') {
-  select.replaceChildren(...Object.entries(roleNames).map(([value, label]) => new Option(label, value)));
-  select.value = selected;
-}
 
 function scheduleOptions(select, selected = '') {
   const labels = new Set((state.teachersList || []).filter(label => typeof label === 'string' &&
@@ -88,10 +83,6 @@ function renderList() {
     const name = document.createElement('h3');
     name.textContent = account.login ? `${account.full_name} · ${account.login}` : account.full_name;
     card.append(name);
-    addSelect(card, 'Роль', select => roleOptions(select, account.role), async (role, signal) => {
-      await requestStaff('role', { id: account.id, role }, signal);
-      account.role = role;
-    });
     if (account.staff_id) addSelect(card, 'Привязку к расписанию',
       select => scheduleOptions(select, account.account_staff?.schedule_label), async (value, signal) => {
         await requestStaff('schedule', { id: account.id, scheduleLabel: value || null }, signal);
@@ -141,7 +132,6 @@ export async function openUsers() {
   scheduleOptions(schedule, draft?.scheduleLabel || schedule.value);
   if (draft) {
     element('createStaffSurname').value = draft.surname;
-    element('createStaffRole').value = draft.role;
   }
   element('downloadLegacyRecords').hidden = !hasLegacyAccountData();
   await perform(element('refreshStaff'), async signal => { await loadAccounts(signal); report(''); });
@@ -152,8 +142,6 @@ export function setupUsers(onAccessLost) {
   const form = element('createStaffForm');
   const schedule = element('createStaffSchedule');
   const surname = element('createStaffSurname');
-  const role = element('createStaffRole');
-  roleOptions(role);
 
   const refreshAccess = async () => {
     requests?.abort();
@@ -166,7 +154,7 @@ export function setupUsers(onAccessLost) {
     element('staffList').replaceChildren();
     element('usersTabButton').hidden = true;
     onAccessLost();
-    if (!state.currentUser || state.currentUser.id === 'legacy-local' || !navigator.onLine) return;
+    if (!state.currentUser || !navigator.onLine) return;
     requests = new AbortController();
     const { signal } = requests;
     try {
@@ -174,8 +162,11 @@ export function setupUsers(onAccessLost) {
       if (!signal.aborted && result.allowed === true) {
         allowed = true;
         element('usersTabButton').hidden = false;
+        setOwnerAccess(true);
       }
-    } catch { /* The deployment may have account management disabled. */ }
+    } catch (error) {
+      if (!signal.aborted && [401, 403, 404].includes(error.status)) setOwnerAccess(false);
+    }
   };
   window.addEventListener('pwa_account_changed', refreshAccess);
   window.addEventListener('online', refreshAccess);
@@ -198,7 +189,7 @@ export function setupUsers(onAccessLost) {
   form.addEventListener('submit', event => {
     event.preventDefault();
     void perform(form.querySelector('button'), async signal => {
-      const values = { surname: surname.value.trim(), scheduleLabel: schedule.value || null, role: role.value };
+      const values = { surname: surname.value.trim(), scheduleLabel: schedule.value || null, role: 'teacher' };
       const previous = readCreateDraft();
       const same = previous && Object.keys(values).every(key => previous[key] === values[key]);
       if (previous && !same && !confirm('Есть неподтверждённый запрос. Обновите список перед созданием другого аккаунта. Продолжить?')) return;

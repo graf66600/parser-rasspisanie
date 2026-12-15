@@ -12,18 +12,10 @@ function read(key, fallback) {
   catch { return fallback; }
 }
 
-export function setAccountSession(user, profile, localScope = '') {
+function loadAccountRecords() {
   const before = accountStorageVersion();
-  const managed = isManagedAccount(user, profile);
-  const preferredSchedule = managed ? profile?.schedule_label : profile?.full_name;
-  state.currentUser = user;
-  state.currentProfile = profile;
-  state.isGuestMode = !user;
-  state.canUseJournal = !state.isGuestMode && !managed;
-  state.preferredSchedule = preferredSchedule || null;
-  selectAccountStorage(managed || state.isGuestMode ? 'guest'
-    : localScope ? `local:${localScope}` : `cloud:${encodeURIComponent(SUPABASE_URL)}:${user.id}`);
-  if (before !== accountStorageVersion() || managed) {
+  selectAccountStorage(state.canUseJournal ? `cloud:${encodeURIComponent(SUPABASE_URL)}:${state.currentUser.id}` : 'guest');
+  if (before !== accountStorageVersion()) {
     state.journalEntries = read('pwa_journal', []);
     state.studentsByGroup = read('pwa_custom_students', {});
     state.studentSubgroups = read('pwa_student_subgroups', {});
@@ -35,5 +27,24 @@ export function setAccountSession(user, profile, localScope = '') {
       resetJournalDraft();
     }
   }
+}
+
+export function setOwnerAccess(allowed) {
+  const next = allowed && Boolean(state.currentUser);
+  if (state.canUseJournal === next) return;
+  state.canUseJournal = next;
+  loadAccountRecords();
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('pwa_owner_access_changed'));
+}
+
+export function setAccountSession(user, profile) {
+  const sameAccount = Boolean(user && state.currentUser?.id === user.id);
+  const preferredSchedule = isManagedAccount(user, profile) ? profile?.schedule_label : profile?.full_name;
+  state.currentUser = user;
+  state.currentProfile = profile;
+  state.isGuestMode = !user;
+  state.canUseJournal = sameAccount && state.canUseJournal;
+  state.preferredSchedule = preferredSchedule || null;
+  loadAccountRecords();
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('pwa_account_changed'));
 }

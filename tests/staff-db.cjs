@@ -22,7 +22,8 @@ async function fixture(t) {
       select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
     $$;
     create table auth.users (
-      id uuid primary key, email text unique, encrypted_password text, raw_app_meta_data jsonb
+      id uuid primary key, email text unique, encrypted_password text, raw_app_meta_data jsonb,
+      email_confirmed_at timestamptz
     );
     create table auth.sessions (id uuid primary key, user_id uuid, not_after timestamptz);
   `);
@@ -31,7 +32,8 @@ async function fixture(t) {
     await db.exec(readFileSync(`supabase/migrations/${file}.sql`, 'utf8'));
   }
   await db.exec(`
-    insert into auth.users(id, email) values ('${owner}', 'owner@example.invalid'), ('${admin}', 'admin@example.invalid');
+    insert into auth.users(id, email, email_confirmed_at) values
+      ('${owner}', 'owner@example.invalid', now()), ('${admin}', 'admin@example.invalid', now());
     insert into public.profiles(id, full_name, role) values ('${owner}', 'Владелец', 'admin'), ('${admin}', 'Админ', 'admin');
     grant select, insert, update, delete on public.journal_entries, public.students to authenticated;
     insert into public.students(group_name, full_name) values ('test', 'Синтетическая запись');
@@ -144,4 +146,37 @@ test('issued passwords have eight random positions and all four character classe
   assert.ok(samples.some(password => /^[a-z]/.test(password)));
   assert.ok(samples.some(password => /^[0-9]/.test(password)));
   assert.ok(samples.some(password => /^[!@#$%^&*?+]/.test(password)));
+});
+
+test('Edge actions reject privileged role values and role changes', async () => {
+  const { runAction } = await import('../supabase/functions/manage-staff/operations.ts');
+  for (const role of ['admin', 'dispatcher']) {
+    await assert.rejects(runAction({}, owner, { action: 'create', requestId: ids[1], surname: 'Иванов', role }),
+      { status: 400 });
+    await assert.rejects(runAction({}, owner, { action: 'role', id: admin, role }), { status: 403 });
+  }
+});
+
+test('migration fails closed without owner policies and preserves identities with validated policies', async t => {
+  const db = await fixture(t);
+  const migration = readFileSync('supabase/migrations/20261215103000_two_staff_roles.sql', 'utf8');
+  await assert.rejects(db.exec(migration), /Owner is missing/);
+  await db.exec('rollback');
+  await db.exec(readFileSync('supabase/owner-journal-access.sql', 'utf8')
+    .replace('owner_id uuid := null', `owner_id uuid := '${owner}'`));
+  await db.query("update public.profiles set role = 'dispatcher' where id = $1", [owner]);
+  const ticket = await reserve(db, ids[0], 'ivanov', 'Иванов', 'admin');
+  await attach(db, ticket, uid);
+  await db.exec(migration);
+  const result = await db.query('select id, role from public.profiles order by id');
+  assert.deepEqual(result.rows, [{ id: owner, role: 'admin' }, { id: admin, role: 'teacher' },
+    { id: uid, role: 'teacher' }]);
+  await assert.rejects(reserve(db, ids[1], 'ivanov', 'Иванов', 'admin'), /confirmed owner/);
+  await assert.rejects(db.query("update public.profiles set role = 'admin' where id = $1", [admin]), /confirmed owner/);
+  const staff = await reserve(db, ids[2], 'ivanov');
+  assert.equal(staff.login, 'ivanov2');
+  await db.exec(`set role authenticated; set request.jwt.claim.sub = '${admin}'`);
+  assert.equal((await db.query('select * from public.students')).rows.length, 0);
+  await db.exec(`set request.jwt.claim.sub = '${owner}'`);
+  assert.equal((await db.query('select * from public.students')).rows.length, 1);
 });

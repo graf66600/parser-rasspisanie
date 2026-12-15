@@ -102,6 +102,7 @@ const navButtons = document.querySelectorAll('.tab-nav-btn');
 
 export function switchTab(tabId) {
   if (tabId === 'tabUsers' && !canOpenUsers()) return;
+  if ((tabId === 'tabJournal' || tabId === 'tabStudents') && !state.canUseJournal) return;
   const currentTab = Object.keys(tabs).find((id) => tabs[id] && !tabs[id].classList.contains('hidden'));
   if (!checkCanSwitchTab(tabId, currentTab)) return;
   Object.keys(tabs).forEach((id) => {
@@ -139,6 +140,7 @@ navButtons.forEach((btn) => {
 
 // Переход в журнал из расписания
 function onOpenLessonInJournal(group, lessonNum, date, subgroup) {
+  if (!state.canUseJournal) return;
   const gSel = document.getElementById('journalGroupSelect');
   const lSel = document.getElementById('journalLessonNumSelect');
   const subgSel = document.getElementById('journalSubgroupSelect');
@@ -207,7 +209,10 @@ async function initApp() {
       void loadSchedule(() => renderSchedule(onOpenLessonInJournal), preferred);
     }
   }
-  window.addEventListener('pwa_account_changed', () => {
+  const refreshAccountUI = () => {
+    if (!state.canUseJournal && [tabs.tabJournal, tabs.tabStudents].some(tab => tab && !tab.classList.contains('hidden'))) {
+      switchTab('tabSchedule');
+    }
     updateAuthModeUI();
     selectAccountSchedule();
     document.getElementById('journalSummaryModal')?.classList.add('hidden');
@@ -219,7 +224,9 @@ async function initApp() {
     void loadJournalHistory();
     void flushSyncQueue();
     fetchRemoteSubgroups().then(subgroups => { if (subgroups) updateJournalStudents(); });
-  });
+  };
+  window.addEventListener('pwa_account_changed', refreshAccountUI);
+  window.addEventListener('pwa_owner_access_changed', refreshAccountUI);
   setupAuthListeners();
   updateAuthModeUI();
   setupRealtimeSubscription(() => {

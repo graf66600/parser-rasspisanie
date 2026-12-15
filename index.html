@@ -30,7 +30,7 @@
   <link rel="stylesheet" href="./css/kioskSchedule.css?v=49">
   <link rel="stylesheet" href="./css/ambientBackground.css?v=49">
   <link rel="stylesheet" href="./css/journalWorkspace.css?v=58">
-  <link rel="stylesheet" href="./css/accounts.css?v=85">
+  <link rel="stylesheet" href="./css/accounts.css?v=86">
   <link rel="preconnect" href="https://cdn.tailwindcss.com">
   <script defer src="https://cdn.tailwindcss.com"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -429,7 +429,6 @@
           <select id="createStaffSchedule"></select>
         </label>
         <label>Фамилия <input id="createStaffSurname" type="text" maxlength="120" required></label>
-        <label>Роль <select id="createStaffRole"></select></label>
         <button type="submit">Создать аккаунт</button>
       </form>
       <div class="account-card">
@@ -448,11 +447,11 @@
         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
         <span>Пары</span>
       </button>
-      <button data-tab="tabJournal" class="tab-nav-btn text-slate-400">
+      <button data-tab="tabJournal" class="tab-nav-btn text-slate-400" hidden>
         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
         <span>Журнал</span>
       </button>
-      <button data-tab="tabStudents" class="tab-nav-btn text-slate-400">
+      <button data-tab="tabStudents" class="tab-nav-btn text-slate-400" hidden>
         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
         <span>Студенты</span>
       </button>
@@ -532,7 +531,6 @@
             <button type="submit" id="pinModalConfirmBtn" class="w-full py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold transition shadow-lg shadow-blue-500/20">Войти</button>
           </div>
           <button type="button" id="pinModalGuestBtn" class="w-full py-2 bg-slate-800/60 hover:bg-slate-800 text-slate-400 rounded-xl text-xs font-medium transition">Режим студента (только чтение)</button>
-          <button type="button" id="localRecoverySignIn" class="w-full py-2 text-slate-300 rounded-xl text-xs" hidden>Локальный журнал на этом устройстве</button>
         </div>
 
         <div class="flex items-center justify-end text-[11px] pt-1 text-slate-500 border-t border-slate-800">
@@ -546,6 +544,7 @@
     <div class="account-panel">
       <h2 id="personalTitle">Личный кабинет</h2>
       <p id="personalIdentity"></p>
+      <p id="personalRole"></p>
       <form id="personalPasswordForm" class="account-panel">
         <label>Новый пароль
           <input id="personalPassword" type="password" minlength="6" required autocomplete="new-password">
@@ -695,6 +694,6 @@
     </nav>
   </div>
 
-  <script type="module" src="./app.js?v=85"></script>
+  <script type="module" src="./app.js?v=86"></script>
 </body>
 </html>

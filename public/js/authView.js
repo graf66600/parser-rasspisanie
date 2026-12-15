@@ -6,8 +6,7 @@ import { hasUnsavedJournalMarks } from './journalDraft.js';
 import { downloadLegacyAccountData, hasLegacyAccountData } from './legacyAccountData.js';
 
 const element = id => document.getElementById(id);
-const localRecoveryAvailable = () => localStorage.getItem('pwa_admin_authorized') === 'true'
-  && localStorage.getItem('pwa_auth_role') === 'admin';
+const roleLabel = () => state.canUseJournal ? 'Администратор' : 'Преподаватель';
 
 export function promptTeacherAuth(_teacher, onAuthorized) {
   const dialog = element('pinCodeModal');
@@ -15,7 +14,6 @@ export function promptTeacherAuth(_teacher, onAuthorized) {
   element('pinModalTeacherName').textContent = 'Вход в аккаунт';
   element('pinModalInput').value = '';
   element('pinModalError').classList.add('hidden');
-  if (element('localRecoverySignIn')) element('localRecoverySignIn').hidden = !localRecoveryAvailable();
   dialog.classList.remove('hidden');
   element('authModalEmail').focus();
   dialog.onAuthorized = onAuthorized;
@@ -23,6 +21,8 @@ export function promptTeacherAuth(_teacher, onAuthorized) {
 
 export function updateAuthModeUI() {
   const journalLocked = state.canUseJournal === false || state.isGuestMode;
+  document.querySelectorAll('[data-tab="tabJournal"], [data-tab="tabStudents"]')
+    .forEach(button => { button.hidden = journalLocked; });
   element('journalGuestNotice')?.classList.toggle('hidden', !journalLocked);
   const accessTitle = element('journalAccessTitle');
   if (accessTitle) accessTitle.textContent = state.isGuestMode
@@ -41,13 +41,14 @@ export function updateAuthModeUI() {
   });
   const status = element('headerAuthStatusBtn');
   if (status) {
-    const names = { teacher: 'Преподаватель', dispatcher: 'Диспетчер', admin: 'Админ' };
     status.textContent = state.isGuestMode ? '👀' : '👤';
     status.title = state.isGuestMode ? 'Войти в аккаунт' :
-      `Личный кабинет · ${names[state.currentProfile?.role] || 'Аккаунт'}`;
+      `Личный кабинет · ${roleLabel()}`;
     status.setAttribute('aria-label', status.title);
-    status.classList.toggle('is-admin', state.currentProfile?.role === 'admin');
+    status.classList.toggle('is-admin', state.canUseJournal);
   }
+  if (element('personalRole')) element('personalRole').textContent = state.currentUser ? roleLabel() : '';
+  if (element('personalLegacyBackup')) element('personalLegacyBackup').hidden = !state.canUseJournal || !hasLegacyAccountData();
 }
 
 function setupPersonalAccount() {
@@ -61,14 +62,14 @@ function setupPersonalAccount() {
       return;
     }
     element('personalIdentity').textContent = state.currentProfile?.login || state.currentProfile?.full_name || '';
-    element('personalPasswordForm').hidden = state.currentUser.id === 'legacy-local';
-    element('personalLegacyBackup').hidden = state.currentUser.id !== 'legacy-local' || !hasLegacyAccountData();
     feedback.textContent = '';
     dialog.showModal();
   });
   dialog.addEventListener('close', () => { password.value = ''; });
   element('closePersonalAccount').addEventListener('click', () => dialog.close());
-  element('personalLegacyBackup').addEventListener('click', downloadLegacyAccountData);
+  element('personalLegacyBackup').addEventListener('click', () => {
+    if (state.canUseJournal) downloadLegacyAccountData();
+  });
   element('personalPasswordForm').addEventListener('submit', async event => {
     event.preventDefault();
     const button = element('savePersonalPassword');
@@ -87,8 +88,7 @@ function setupPersonalAccount() {
     if (state.canUseJournal && hasUnsavedJournalMarks() &&
       !confirm('В журнале есть несохранённые отметки. Выйти без сохранения?')) return;
     try {
-      if (state.currentUser.id === 'legacy-local') setAccountSession(null, null);
-      else await signOutFromSupabase();
+      await signOutFromSupabase();
       localStorage.setItem('pwa_is_guest', 'true');
       dialog.close();
     } catch (error) {
@@ -138,12 +138,6 @@ export function setupAuthListeners() {
     }
   }
   confirmBtn.addEventListener('click', verify);
-  element('localRecoverySignIn')?.addEventListener('click', () => {
-    if (!localRecoveryAvailable() || confirmBtn.disabled) return;
-    const user = { id: 'legacy-local' };
-    setAccountSession(user, { ...user, full_name: 'Локальный журнал', role: 'teacher' }, 'legacy-owner');
-    close();
-  });
   password.addEventListener('keydown', event => { if (event.key === 'Enter') void verify(); });
   identity.addEventListener('keydown', event => { if (event.key === 'Enter') password.focus(); });
   element('pinModalGuestBtn')?.addEventListener('click', close);

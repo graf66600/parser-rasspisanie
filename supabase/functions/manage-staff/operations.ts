@@ -1,8 +1,12 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.89.0";
-import { accountFields, internalDomain, isUuid, issuePassword, loginBase, roles, validLabel } from "./rules.mjs";
+import { accountFields, internalDomain, isUuid, issuePassword, loginBase, validLabel } from "./rules.mjs";
 
 export class RequestError extends Error {
-  constructor(readonly status: number, message: string) { super(message); }
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
 }
 
 const select = "id,full_name,role,login,staff_id,account_staff(surname,schedule_label)";
@@ -15,10 +19,10 @@ function unwrap<T>(result: { data: T; error: unknown }): NonNullable<T> {
 
 async function create(client: SupabaseClient, owner: string, input: Record<string, unknown>) {
   const fields = accountFields(input);
-  if (!fields || !isUuid(input.requestId)) throw new RequestError(400, "Проверьте фамилию и роль.");
+  if (!fields || !isUuid(input.requestId)) throw new RequestError(400, "Можно создать только аккаунт преподавателя. Проверьте фамилию и запрос.");
   const ticket = unwrap(await client.rpc("reserve_staff_account", {
     request_id: input.requestId, owner_uid: owner, base: loginBase(fields.surname),
-    surname: fields.surname, schedule_label: fields.scheduleLabel, account_role: fields.role,
+    surname: fields.surname, schedule_label: fields.scheduleLabel, account_role: "teacher",
   }));
   if (ticket.completed_at) return { state: "complete", login: ticket.login };
   const password = issuePassword();
@@ -56,7 +60,7 @@ export async function runAction(client: SupabaseClient, owner: string, input: Re
     for (let from = 0;; from += 200) {
       const page = unwrap(await client.from("profiles").select(select).neq("id", owner)
         .order("id").range(from, from + 199));
-      accounts.push(...page);
+      accounts.push(...page.map(account => ({ ...account, role: "teacher" })));
       if (page.length < 200) return { accounts };
     }
   }
@@ -64,10 +68,8 @@ export async function runAction(client: SupabaseClient, owner: string, input: Re
   if (typeof input.id !== "string" || !isUuid(input.id) || input.id.toLowerCase() === owner) {
     throw new RequestError(400, "Выберите сотрудника.");
   }
-  if (input.action === "role" && roles.includes(String(input.role))) {
-    const updated = unwrap(await client.from("profiles").update({ role: String(input.role) })
-      .eq("id", input.id).select("id").maybeSingle());
-    return { id: updated.id };
+  if (input.action === "role") {
+    throw new RequestError(403, "Роль сотрудника закреплена за учётной записью.");
   }
   if (input.action === "schedule" && validLabel(input.scheduleLabel)) {
     const { error } = await client.rpc("set_staff_schedule", { target_uid: input.id, label: input.scheduleLabel });
