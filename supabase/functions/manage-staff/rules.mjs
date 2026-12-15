@@ -11,8 +11,17 @@ export function loginBase(surname) {
 }
 
 export function issuePassword() {
-  const bytes = crypto.getRandomValues(new Uint8Array(24));
-  return 'Aa9!' + Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*?+';
+  const limit = 256 - (256 % alphabet.length);
+  const bytes = new Uint8Array(8);
+  while (true) {
+    crypto.getRandomValues(bytes);
+    if (bytes.some(byte => byte >= limit)) continue;
+    const password = Array.from(bytes, byte => alphabet[byte % alphabet.length]).join('');
+    // Reject whole candidates so every valid password is equally likely.
+    if (/[A-Z]/.test(password) && /[a-z]/.test(password) &&
+      /[0-9]/.test(password) && /[!@#$%^&*?+]/.test(password)) return password;
+  }
 }
 
 export const isUuid = value => typeof value === 'string'

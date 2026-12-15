@@ -115,7 +115,7 @@ test('password reset is single-use, rolls back on expiration, revokes sessions a
   assert.equal(await request(ids[2]), 'complete');
 });
 
-test('server owner check ignores role and metadata and passwords meet configured patterns', async () => {
+test('server owner check ignores role and metadata', async () => {
   const rules = await import('../supabase/functions/manage-staff/rules.mjs');
   assert.equal(rules.loginBase('Иванов'), 'ivanov');
   assert.equal(rules.loginBase('Иванов-Петров'), 'ivanovpetrov');
@@ -126,7 +126,22 @@ test('server owner check ignores role and metadata and passwords meet configured
   assert.equal(rules.isOwner(owner, { id: admin, role: 'admin', user_metadata: { owner } }), false);
   assert.equal(rules.isOwner(null, { id: owner }), false);
   assert.equal(rules.isOwner(owner, { id: owner }), true);
-  const samples = Array.from({ length: 100 }, rules.issuePassword);
-  assert.equal(new Set(samples).size, samples.length);
-  assert.ok(samples.every(password => /^Aa9![a-f0-9]{48}$/.test(password)));
+});
+
+test('issued passwords have eight random positions and all four character classes', async () => {
+  const { issuePassword } = await import('../supabase/functions/manage-staff/rules.mjs');
+  const samples = Array.from({ length: 128 }, issuePassword);
+  for (const password of samples) {
+    assert.match(password, /^[A-Za-z0-9!@#$%^&*?+]{8}$/);
+    for (const characterClass of [/[A-Z]/, /[a-z]/, /[0-9]/, /[!@#$%^&*?+]/]) {
+      assert.match(password, characterClass);
+    }
+  }
+  for (let position = 0; position < 8; position++) {
+    assert.ok(new Set(samples.map(password => password[position])).size > 1);
+  }
+  assert.ok(samples.some(password => /^[A-Z]/.test(password)));
+  assert.ok(samples.some(password => /^[a-z]/.test(password)));
+  assert.ok(samples.some(password => /^[0-9]/.test(password)));
+  assert.ok(samples.some(password => /^[!@#$%^&*?+]/.test(password)));
 });
