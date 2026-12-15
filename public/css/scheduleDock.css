@@ -1,0 +1,52 @@
+@media (max-width: 600px) {
+  body:not(.kiosk-mode):has(> main > #tabSchedule:not(.hidden)) {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  body:not(.kiosk-mode):has(> main > #tabSchedule:not(.hidden)) > header {
+    flex: none;
+  }
+
+  body:not(.kiosk-mode):has(> main > #tabSchedule:not(.hidden)) > main {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding-bottom: 10px;
+  }
+
+  body:not(.kiosk-mode):has(> main > #tabSchedule:not(.hidden)) > .floating-bottom-nav {
+    position: relative;
+    flex: none;
+    inset: auto;
+    transform: none;
+    width: calc(100% - 12px);
+    margin: 4px auto calc(4px + env(safe-area-inset-bottom, 0px));
+    padding: 2px 3px;
+  }
+
+  body:not(.kiosk-mode):has(> main > #tabSchedule:not(.hidden)) > .floating-bottom-nav .tab-nav-btn {
+    min-width: 0;
+    min-height: 44px;
+    padding: 2px 0;
+    gap: 1px;
+    font-size: clamp(9px, 2.4vw, 10px);
+    line-height: 1.05;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  body:not(.kiosk-mode):has(> main > #tabSchedule:not(.hidden)) > .floating-bottom-nav .grid:has(#usersTabButton:not([hidden])) {
+    grid-template-columns: minmax(36px, .79fr) minmax(42px, 1fr) minmax(47px, 1.06fr)
+      minmax(40px, .88fr) minmax(42px, .9fr) minmax(66px, 1.38fr);
+  }
+
+  body:not(.kiosk-mode):has(> main > #tabSchedule:not(.hidden)) > .floating-bottom-nav .tab-nav-btn svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+}

@@ -194,6 +194,7 @@ async function initApp() {
   setupDayFilterButtons(() => {
     updateHeaderStatus();
     renderSchedule(onOpenLessonInJournal);
+    tabs.tabSchedule?.parentElement?.scrollTo({ top: 0 });
   });
   setupNotifications();
   setupJournalListeners();

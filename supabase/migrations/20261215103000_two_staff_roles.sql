@@ -6,6 +6,7 @@ create table account_private.staff_owner (
   singleton boolean primary key default true check (singleton),
   uid uuid not null references auth.users(id)
 );
+alter table account_private.staff_owner enable row level security;
 revoke all on account_private.staff_owner from public, anon, authenticated;
 
 do $$
