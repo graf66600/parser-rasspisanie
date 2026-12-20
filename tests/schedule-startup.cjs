@@ -200,19 +200,16 @@ test('a late stale read cannot erase marks after the pending save was acknowledg
 });
 
 // Current publication is checked separately from the frozen November 9 regression fixture.
-test('December 14 import has all groups, correct Tripolsky slots and identical public data', () => {
+test('December 21 import has all groups, correct Tripolsky slots and identical public data', () => {
   const schedule = JSON.parse(readFileSync('data/schedule.json', 'utf8'));
   const source = JSON.parse(readFileSync('data/schedule-source.json', 'utf8'));
   const all = JSON.parse(readFileSync('data/schedules_all.json', 'utf8'));
-  assert.equal(schedule.weekStart, '2026-12-14');
-  assert.equal(schedule.weekEnd, '2026-12-19');
+  assert.equal(schedule.weekStart, '2026-12-21');
+  assert.equal(schedule.weekEnd, '2026-12-26');
   assert.equal(source.groups.length, 26);
   assert.deepEqual(schedule.lessons.map(l => `${l.dayOfWeek}/${l.lessonNumber}/${l.group}/${l.subgroup}`), [
-    '1/2/11фм/2', '1/3/11ф/2',
-    '2/2/11ф/2', '2/3/11фм/2',
-    '3/1/11ф/2', '3/3/11фм/2', '3/4/11МС/2',
-    '4/1/11ф/2', '4/2/11МС/2', '4/3/11фм/2',
-    '5/2/11фм/2', '5/3/11ф/2',
+    '1/1/11МС/2', '2/1/11ф/2', '2/2/11фм/2',
+    '3/1/11фм/2', '3/2/11ф/2',
   ]);
   assert.ok(schedule.lessons.every(lesson => lesson.subject === 'Информатика' && lesson.classroom === 'ГЛ, ауд. 230'));
   assert.deepEqual(schedule.lessons, all['Трипольский']);
@@ -220,27 +217,26 @@ test('December 14 import has all groups, correct Tripolsky slots and identical p
   assert.equal(lessons.length, source.lessons);
   assert.deepEqual(
     new Set(lessons.map(l => l.group)),
-    new Set(source.groups.filter(g => g !== '23МС')),
+    new Set(source.groups.filter(g => !['23МС', '33МС', '41МС'].includes(g))),
   );
   assert.equal(new Set(lessons.map(l => l.id)).size, lessons.length);
-  assert.ok(lessons.every(l => l.id.startsWith('photo_20261214_')));
-  for (const group of ['31лм', '41лм', '41ф', '42ф', '43ф', '51ф']) {
+  assert.ok(lessons.every(l => l.id.startsWith('photo_20261221_')));
+  for (const group of ['31лм', '41лм']) {
     const practice = lessons.filter(l => l.group === group);
-    const expected = group === '42ф' ? 42 : group === '43ф' ? 40 : 41;
-    assert.equal(practice.length, expected);
+    assert.equal(practice.length, 41);
     assert.ok(practice.every(l => l.subject === 'Производственная практика'));
   }
-  assert.equal(source.events.length, 14);
+  assert.equal(source.events.length, 23);
   for (const event of source.events) {
-    const matching = lessons.filter(l => l.dayOfWeek === Number(event.date.slice(-2)) - 13
+    const matching = lessons.filter(l => l.dayOfWeek === Number(event.date.slice(-2)) - 20
       && l.group === event.groups[0] && l.subject === event.subject && l.startTime === event.startTime);
     assert.equal(matching.length, 1);
     assert.equal(matching[0].fixedTime, true);
     assert.equal(matching[0].endTime, '');
   }
-  const eighth = lessons.find(l => l.group === '41ФМ' && l.dayOfWeek === 2 && l.lessonNumber === 8);
-  assert.equal(eighth.subject, 'Лекарствоведение с основами фармакологии');
-  assert.equal(eighth.startTime, '');
+  const defense = lessons.find(l => l.group === '32мс' && l.subject === 'Защита курсовых работ');
+  assert.equal(defense.startTime, '12:00');
+  assert.equal(defense.classroom, 'ауд. 7');
   for (const name of ['schedule.json', 'schedules.json', 'schedules_all.json', 'teachers.json', 'schedule-source.json']) {
     assert.equal(readFileSync(`data/${name}`, 'utf8'), readFileSync(`public/data/${name}`, 'utf8'));
   }
@@ -254,7 +250,7 @@ test('the schedule shows a published exam start even when the bell schedule diff
     createElement: () => ({}), querySelectorAll: () => [],
   };
   const all = JSON.parse(readFileSync('data/schedules_all.json', 'utf8'));
-  const exam = all['Бородина, Грекова'].find(lesson => lesson.group === '21мс' && lesson.subject === 'Экзамен');
+  const exam = all['Конева'].find(lesson => lesson.group === '21мс' && lesson.subject === 'Экзамен ПМ.01');
   const state = {
     activeDay: 'all', schedule: { lessons: [exam] },
     bells: [{ lessonNumber: exam.lessonNumber, startTime: '08:00', endTime: '09:20' }],
