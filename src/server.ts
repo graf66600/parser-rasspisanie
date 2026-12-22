@@ -2,17 +2,16 @@ import http from 'http';
 import fs from 'fs';
 import path from 'path';
 import { URL } from 'url';
-import { ExcelParser } from './services/excelParser.js';
 import { StorageService } from './services/storageService.js';
 import { CurriculumService } from './services/curriculumService.js';
 import { JournalService } from './services/journalService.js';
 import { StudentService } from './services/studentService.js';
 import { CONFIG, DEFAULT_BELLS } from './config/config.js';
-import { serveStaticFile, sendError, errorStatus } from './server/httpUtils.js';
+import { serveStaticFile, sendError, errorStatus, HttpError, corsHeaders } from './server/httpUtils.js';
 import { handleScheduleRoutes } from './server/routes/scheduleRoutes.js';
 import { handleStudentRoutes } from './server/routes/studentRoutes.js';
 import { handleJournalRoutes } from './server/routes/journalRoutes.js';
-import { findLatestScheduleFile } from './services/scheduleFileHelper.js';
+import { findLatestScheduleFile, parseScheduleBuffer } from './services/scheduleFileHelper.js';
 import { canAccessRecords, protectedRoute } from './server/recordAccess.js';
 
 export class WebAppServer {
@@ -31,11 +30,11 @@ export class WebAppServer {
     this.students = StudentService.getInstance();
     this.publicDir = path.resolve(process.cwd(), 'public');
 
-    this.ensureInitialSchedule();
+    void this.ensureInitialSchedule();
     this.server = http.createServer(this.handleRequest.bind(this));
   }
 
-  private ensureInitialSchedule(): void {
+  private async ensureInitialSchedule(): Promise<void> {
     const existing = this.storage.getUserSchedule(this.defaultUserId);
     if (!existing || existing.lessons.length === 0) {
       const latest = findLatestScheduleFile();
@@ -45,7 +44,7 @@ export class WebAppServer {
           try {
             console.log(`📄 Загрузка начального расписания из ${file}...`);
             const buffer = fs.readFileSync(file);
-            const res = ExcelParser.parseBuffer(buffer, DEFAULT_BELLS, CONFIG.DEFAULT_TEACHER, CONFIG.DEFAULT_SUBJECT);
+            const res = await parseScheduleBuffer(buffer, DEFAULT_BELLS, CONFIG.DEFAULT_TEACHER, CONFIG.DEFAULT_SUBJECT);
             if (res.lessons.length > 0) {
               this.storage.saveUserSchedule(this.defaultUserId, this.defaultUserId, res.lessons);
               console.log(`✅ Найдено и загружено ${res.lessons.length} пар для преподавателя ${CONFIG.DEFAULT_TEACHER}`);
@@ -60,9 +59,10 @@ export class WebAppServer {
   }
 
   public start(port = 3000): Promise<number> {
+    const host = process.env.HOST || (process.env.STAFF_NODE_OWNER_UID ? '0.0.0.0' : '127.0.0.1');
     return new Promise((resolve) => {
-      this.server.listen(port, '0.0.0.0', () => {
-        console.log(`🌐 Веб-приложение (PWA) запущено: http://localhost:${port}`);
+      this.server.listen(port, host, () => {
+        console.log(`🌐 Веб-приложение (PWA) запущено: http://${host === '0.0.0.0' ? 'localhost' : host}:${port}`);
         resolve(port);
       });
     });
@@ -73,20 +73,21 @@ export class WebAppServer {
   }
 
   private async handleRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
-    const pathname = parsedUrl.pathname;
-
-    if (req.method === 'OPTIONS') {
-      res.writeHead(204, {
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-      });
-      res.end();
-      return;
-    }
-
     try {
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+      } catch {
+        throw new HttpError(400, 'Некорректный URL или заголовок Host');
+      }
+      const pathname = parsedUrl.pathname;
+
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204, corsHeaders(req.headers.origin));
+        res.end();
+        return;
+      }
+
       if (pathname.startsWith('/api/')) {
         if (protectedRoute(pathname, req.method)) {
           res.setHeader('Cache-Control', 'private, no-store');
@@ -111,7 +112,9 @@ export class WebAppServer {
       serveStaticFile(res, this.publicDir, pathname);
     } catch (err: any) {
       console.error('Ошибка обработки запроса:', err);
-      sendError(res, err?.message || 'Internal Server Error', errorStatus(err));
+      const status = errorStatus(err);
+      const message = err instanceof HttpError ? err.message : 'Внутренняя ошибка сервера';
+      sendError(res, message, status);
     }
   }
 }

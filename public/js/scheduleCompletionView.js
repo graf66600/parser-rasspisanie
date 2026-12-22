@@ -43,7 +43,7 @@ export function renderScheduleCompletion() {
   if (!panel) return;
   const list = document.getElementById('missingLessonsList');
   const teacher = state.currentTeacher;
-  panel.hidden = Boolean(state.isGuestMode || !teacher);
+  panel.hidden = Boolean(state.isGuestMode || state.canUseJournal === false || !teacher);
   const { days, missing } = panel.hidden ? { days: new Map(), missing: [] }
     : scheduleCompletion(state, savedTeacherWeeks(teacher), getScheduleOverrides());
   for (const button of document.querySelectorAll('.day-btn')) {
@@ -66,7 +66,7 @@ export function renderScheduleCompletion() {
 export function setupMissingLessons(onOpenJournal) {
   document.getElementById('missingLessonsList')?.addEventListener('click', event => {
     const button = event.target.closest('.missing-lesson');
-    if (!button || state.isGuestMode) return;
+    if (!button || state.isGuestMode || state.canUseJournal === false) return;
     const { group, lessonNumber, date, subgroup } = button.dataset;
     onOpenJournal(group, lessonNumber, date, subgroup);
   });

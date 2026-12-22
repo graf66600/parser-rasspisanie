@@ -1,6 +1,7 @@
 import { teacherLoad, semesterForDate } from './teachingLoad.js';
 import { state, formatLocalDate } from './state.js';
 import { recommendLesson, findProgram } from './lessonProgress.js';
+import { escapeHtml } from './attendanceUtils.js';
 
 export function findProgramForGroup(group) {
   return findProgram(state.curriculumPrograms, group);
@@ -74,7 +75,7 @@ export function renderTopicSuggestions(group, onSelect) {
     const isTheory = lesson.type === 'theory';
     chip.innerHTML = `
       <span class="topic-chip-num ${isTheory ? 'chip-theory' : 'chip-practice'}">#${num}</span>
-      <span class="topic-chip-text">${lesson.text || lesson.topic}</span>
+      <span class="topic-chip-text">${escapeHtml(lesson.text || lesson.topic)}</span>
     `;
     chip.addEventListener('click', () => {
       if (typeof onSelect === 'function') {

@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { CurriculumProgram, CurriculumLesson } from '../types/curriculum.js';
 import { CONFIG } from '../config/config.js';
+import { writeJsonAtomic } from './atomicJson.js';
 
 export interface GroupProgressMap {
   [groupKey: string]: {
@@ -16,6 +17,7 @@ export class CurriculumService {
   private progress: GroupProgressMap = {};
   private readonly curriculumFile: string;
   private readonly progressFile: string;
+  private progressLoadFailed = false;
 
   private constructor() {
     this.curriculumFile = path.resolve(CONFIG.DATA_DIR, 'curriculum.json');
@@ -55,20 +57,17 @@ export class CurriculumService {
         this.progress = {};
       }
     } catch (err) {
-      console.error('Ошибка загрузки прогресса по темам:', err);
+      this.progressLoadFailed = true;
+      console.error('Ошибка загрузки прогресса по темам (перезапись заблокирована):', err);
       this.progress = {};
     }
   }
 
   private saveProgress(): void {
-    try {
-      if (!fs.existsSync(CONFIG.DATA_DIR)) {
-        fs.mkdirSync(CONFIG.DATA_DIR, { recursive: true });
-      }
-      fs.writeFileSync(this.progressFile, JSON.stringify(this.progress, null, 2), 'utf8');
-    } catch (err) {
-      console.error('Ошибка сохранения прогресса по темам:', err);
+    if (this.progressLoadFailed) {
+      throw new Error('Исходный файл прогресса повреждён. Перезапись запрещена.');
     }
+    writeJsonAtomic(this.progressFile, this.progress);
   }
 
   /**

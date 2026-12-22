@@ -26,12 +26,32 @@ export class HttpError extends Error {
   }
 }
 
+export function allowedOrigin(origin?: string): string | null {
+  if (!origin) return null;
+  const configured = process.env.STAFF_PWA_ORIGIN?.trim().replace(/\/+$/, '');
+  if (configured && origin === configured) return origin;
+  if (/^https?:\/\/(localhost|127\.0\.0\.1|\[\:\:1\])(:\d+)?$/i.test(origin)) return origin;
+  if (/^https:\/\/[a-z0-9-]+\.github\.io$/i.test(origin)) return origin;
+  return null;
+}
+
+export function corsHeaders(origin?: string): Record<string, string> {
+  const headers: Record<string, string> = {
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  };
+  const allowed = allowedOrigin(origin);
+  if (allowed) {
+    headers['Access-Control-Allow-Origin'] = allowed;
+    headers['Vary'] = 'Origin';
+  }
+  return headers;
+}
+
 export function sendJson(res: http.ServerResponse, data: unknown, statusCode = 200): void {
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    ...corsHeaders(res.req?.headers?.origin),
   });
   res.end(JSON.stringify(data));
 }
@@ -64,6 +84,7 @@ export function readBody(req: http.IncomingMessage, maxBytes = MAX_JSON_BODY_BYT
       if (size > maxBytes) {
         chunks.length = 0;
         fail(new HttpError(413, 'Размер тела запроса превышает допустимый лимит'));
+        req.destroy();
         return;
       }
       chunks.push(part);
@@ -123,7 +144,15 @@ export function serveStaticFile(
   pathname: string
 ): void {
   const root = path.resolve(publicDir);
-  let filePath = path.resolve(root, pathname === '/' ? 'index.html' : `.${pathname}`);
+  let decodedPath: string;
+  try {
+    decodedPath = decodeURIComponent(pathname);
+  } catch {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Bad Request');
+    return;
+  }
+  let filePath = path.resolve(root, decodedPath === '/' ? 'index.html' : `.${decodedPath}`);
   if (filePath !== root && !filePath.startsWith(`${root}${path.sep}`)) {
     res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Access Denied');

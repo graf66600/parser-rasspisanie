@@ -1,6 +1,7 @@
 // ==========================================================================
 import { scheduleDate, scheduleWeekday, shiftScheduleDate } from './scheduleDates.js';
 import { rememberScheduleWeek } from './scheduleArchive.js';
+import { state } from './state.js';
 import { getSessionHeaders } from './supabaseClient.js';
 // SCHEDULE UPLOAD VIEW (MULTI-FILE EXCEL, PDF & CAMERA PHOTO SUPPORT)
 // ==========================================================================
@@ -19,6 +20,13 @@ export async function ensureXLSX() {
 export async function handleFiles(filesList, onUploadSuccess) {
   const sStatus = document.getElementById('uploadStatusBox');
   if (!sStatus) return;
+
+  if (state.canUseJournal === false || state.isGuestMode) {
+    sStatus.classList.remove('hidden');
+    sStatus.style.cssText = 'padding: 12px; border-radius: 12px; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; font-size: 12px;';
+    sStatus.textContent = 'Импорт расписания доступен только владельцу системы.';
+    return;
+  }
 
   const isStatic = (typeof window !== 'undefined' && (window.location.hostname.includes('github.io') || window.location.protocol === 'file:'));
   if (isStatic) {

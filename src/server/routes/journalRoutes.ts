@@ -69,7 +69,13 @@ export async function handleJournalRoutes(
   }
 
   if (pathname.startsWith('/api/journal/') && req.method === 'DELETE') {
-    const id = decodeURIComponent(pathname.replace('/api/journal/', ''));
+    let id: string;
+    try {
+      id = decodeURIComponent(pathname.replace('/api/journal/', ''));
+    } catch {
+      sendError(res, 'Некорректный идентификатор записи', 400);
+      return true;
+    }
     const success = journal.deleteEntry(id);
     sendJson(res, { success, message: success ? 'Запись успешно удалена' : 'Запись не найдена' });
     return true;

@@ -1,13 +1,9 @@
 const DEFAULT_URL = 'https://pojegdivnkuvyiizmesa.supabase.co';
 const DEFAULT_KEY = 'sb_publishable_C9xDHNu5FJocypV1ZlHq1Q_mS7tBO_C';
-const RETIRED_URL = 'https://qyfbteaaglcrglgsbbez.supabase.co';
 
-const storedUrl = globalThis.localStorage?.getItem('raspisanie-supabase-url')?.trim().replace(/\/+$/, '');
-const storedKey = globalThis.localStorage?.getItem('raspisanie-supabase-key')?.trim();
-const useStoredConnection = storedUrl && storedKey && storedUrl !== RETIRED_URL;
-
-export const SUPABASE_URL = useStoredConnection ? storedUrl : DEFAULT_URL;
-export const SUPABASE_ANON_KEY = useStoredConnection ? storedKey : DEFAULT_KEY;
+// Do not allow untrusted localStorage overrides to redirect credentials/JWTs.
+export const SUPABASE_URL = DEFAULT_URL;
+export const SUPABASE_ANON_KEY = DEFAULT_KEY;
 
 export const HEADERS = {
   apikey: SUPABASE_ANON_KEY,

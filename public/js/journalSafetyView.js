@@ -28,7 +28,7 @@ export function renderJournalSafety() {
   const container = document.getElementById('journalSafetyBar');
   if (!container) return;
   try {
-    const unsaved = !state.isGuestMode && hasUnsavedJournalMarks();
+    const unsaved = !state.isGuestMode && state.canUseJournal !== false && hasUnsavedJournalMarks();
     const pending = getSyncQueue().length;
     const sync = getSyncStatus();
     const conflicts = getJournalConflicts().filter(item => !item.resolvedAt && matchesJournalTeacher(item.local || item.remote || {}, state.currentTeacher));

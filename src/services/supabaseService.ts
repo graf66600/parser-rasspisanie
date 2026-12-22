@@ -5,16 +5,20 @@ import { Lesson } from '../types/schedule.js';
 import { JournalEntry } from '../types/journal.js';
 
 export const SUPABASE_URL = process.env.SUPABASE_URL || 'https://pojegdivnkuvyiizmesa.supabase.co';
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBvamVnZGl2bmt1dnlpaXptZXNhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk2MzUxMDEsImV4cCI6MjEwNTIxMTEwMX0.y0U_bhB5hFTNaN4dXsji-K7fp93HpENuB9UHEv_c0qA';
+const SUPABASE_READ_KEY = process.env.SUPABASE_ANON_KEY || '';
+const SUPABASE_WRITE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || '';
+const FETCH_TIMEOUT_MS = 8000;
 
 export class SupabaseService {
   private static instance: SupabaseService;
   private url: string;
-  private apiKey: string;
+  private readKey: string;
+  private writeKey: string;
 
   private constructor() {
     this.url = SUPABASE_URL.replace(/\/+$/, '');
-    this.apiKey = SUPABASE_ANON_KEY;
+    this.readKey = SUPABASE_READ_KEY;
+    this.writeKey = SUPABASE_WRITE_KEY;
   }
 
   public static getInstance(): SupabaseService {
@@ -25,28 +29,37 @@ export class SupabaseService {
   }
 
   private get headers(): Record<string, string> {
+    return this.buildHeaders(this.readKey);
+  }
+
+  private buildHeaders(key: string): Record<string, string> {
     return {
-      apikey: this.apiKey,
-      Authorization: `Bearer ${this.apiKey}`,
+      apikey: key,
+      Authorization: `Bearer ${key}`,
       'Content-Type': 'application/json',
       Prefer: 'return=minimal',
     };
+  }
+
+  private request(input: string, init: RequestInit = {}): Promise<Response> {
+    return fetch(input, { ...init, signal: init.signal || AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   }
 
   /**
    * Сохранить список преподавателей
    */
   public async saveTeachers(teachers: string[]): Promise<boolean> {
+    if (!this.writeKey) return false;
     try {
       const rows = teachers.map((name) => ({
         name: name.trim(),
         is_default: name.trim() === 'Трипольский',
       }));
 
-      const res = await fetch(`${this.url}/rest/v1/teachers`, {
+      const res = await this.request(`${this.url}/rest/v1/teachers`, {
         method: 'POST',
         headers: {
-          ...this.headers,
+          ...this.buildHeaders(this.writeKey),
           Prefer: 'resolution=merge-duplicates',
         },
         body: JSON.stringify(rows),
@@ -63,8 +76,9 @@ export class SupabaseService {
    * Получить список всех преподавателей
    */
   public async getTeachers(): Promise<string[] | null> {
+    if (!this.readKey) return null;
     try {
-      const res = await fetch(
+      const res = await this.request(
         `${this.url}/rest/v1/teachers?select=name,is_default&order=is_default.desc,name.asc`,
         { headers: this.headers }
       );
@@ -82,8 +96,9 @@ export class SupabaseService {
    * Получить пары конкретного преподавателя
    */
   public async getLessons(teacher: string): Promise<Lesson[] | null> {
+    if (!this.readKey) return null;
     try {
-      const res = await fetch(
+      const res = await this.request(
         `${this.url}/rest/v1/lessons?teacher_name=eq.${encodeURIComponent(teacher)}&order=day_of_week.asc,lesson_number.asc`,
         { headers: this.headers }
       );
@@ -115,32 +130,32 @@ export class SupabaseService {
    * Сохранить список студентов группы
    */
   public async saveStudents(group: string, students: string[]): Promise<boolean> {
+    if (!this.writeKey) return false;
     try {
-      await fetch(
-        `${this.url}/rest/v1/students?group_name=eq.${encodeURIComponent(group)}`,
-        {
-          method: 'DELETE',
-          headers: this.headers,
-        }
-      );
+      const writeHeaders = this.buildHeaders(this.writeKey);
+      const uniqueNames = Array.from(new Set(students.map((name) => name.trim()).filter(Boolean)));
+      if (uniqueNames.length > 0) {
+        const rows = uniqueNames.map((name) => ({ group_name: group, full_name: name }));
+        const upsertRes = await this.request(`${this.url}/rest/v1/students`, {
+          method: 'POST',
+          headers: { ...writeHeaders, Prefer: 'resolution=merge-duplicates' },
+          body: JSON.stringify(rows),
+        });
+        if (!upsertRes.ok) return false;
+      }
 
-      if (students.length === 0) return true;
-
-      const rows = students.map((name) => ({
-        group_name: group,
-        full_name: name.trim(),
-      }));
-
-      const res = await fetch(`${this.url}/rest/v1/students`, {
-        method: 'POST',
-        headers: {
-          ...this.headers,
-          Prefer: 'resolution=merge-duplicates',
-        },
-        body: JSON.stringify(rows),
-      });
-
-      return res.ok;
+      // Only delete stale rows AFTER upsert succeeded so students can never be wiped on failure.
+      const existing = await this.getStudents(group);
+      if (!existing) return true;
+      const keep = new Set(uniqueNames);
+      for (const stale of existing.filter((name) => !keep.has(name.trim()))) {
+        const delRes = await this.request(
+          `${this.url}/rest/v1/students?group_name=eq.${encodeURIComponent(group)}&full_name=eq.${encodeURIComponent(stale)}`,
+          { method: 'DELETE', headers: writeHeaders }
+        );
+        if (!delRes.ok) return false;
+      }
+      return true;
     } catch (e) {
       console.warn(`⚠️ Supabase: ошибка сохранения студентов группы ${group}:`, e);
       return false;
@@ -151,8 +166,9 @@ export class SupabaseService {
    * Получить студентов группы
    */
   public async getStudents(group: string): Promise<string[] | null> {
+    if (!this.readKey) return null;
     try {
-      const res = await fetch(
+      const res = await this.request(
         `${this.url}/rest/v1/students?group_name=eq.${encodeURIComponent(group)}&order=full_name.asc`,
         { headers: this.headers }
       );
@@ -170,6 +186,7 @@ export class SupabaseService {
    * Сохранить запись занятия в журнал
    */
   public async saveJournalEntry(entry: JournalEntry): Promise<boolean> {
+    if (!this.writeKey) return false;
     try {
       const row = {
         id: entry.id,
@@ -191,10 +208,10 @@ export class SupabaseService {
         attendance: entry.attendance || {},
       };
 
-      const res = await fetch(`${this.url}/rest/v1/journal_entries`, {
+      const res = await this.request(`${this.url}/rest/v1/journal_entries`, {
         method: 'POST',
         headers: {
-          ...this.headers,
+          ...this.buildHeaders(this.writeKey),
           Prefer: 'resolution=merge-duplicates',
         },
         body: JSON.stringify(row),
@@ -211,12 +228,13 @@ export class SupabaseService {
    * Получить записи журнала из Supabase
    */
   public async getJournalEntries(teacher?: string): Promise<JournalEntry[] | null> {
+    if (!this.readKey) return null;
     try {
       let q = `${this.url}/rest/v1/journal_entries?order=date.asc,lesson_number.asc`;
       if (teacher) {
         q += `&teacher_name=eq.${encodeURIComponent(teacher)}`;
       }
-      const res = await fetch(q, { headers: this.headers });
+      const res = await this.request(q, { headers: this.headers });
       if (!res.ok) return null;
       const data = await res.json();
       if (!Array.isArray(data)) return null;

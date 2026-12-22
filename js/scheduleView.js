@@ -114,6 +114,7 @@ export function renderSchedule(onOpenJournal) {
 
   container.innerHTML = '';
   const overrides = getScheduleOverrides();
+  const canEditJournal = state.canUseJournal !== false && !state.isGuestMode;
   filtered.forEach((lesson) => {
     const card = document.createElement('div');
     card.className = 'lesson-card';
@@ -187,16 +188,16 @@ export function renderSchedule(onOpenJournal) {
         <div class="lesson-classroom flex items-center gap-1.5">
           <span class="classroom-icon">📍</span>
           <span class="classroom-text">${escapeHtml(classroomText)}</span>
-          <button type="button" class="lesson-override-btn text-[10px] text-slate-400 hover:text-amber-300 px-2 py-0.5 rounded-md border border-slate-700/60 transition cursor-pointer" data-key="${escapeHtml(lessonKey)}" title="Указать замену или отмену пары">⚡ Замена</button>
+          ${canEditJournal ? `<button type="button" class="lesson-override-btn text-[10px] text-slate-400 hover:text-amber-300 px-2 py-0.5 rounded-md border border-slate-700/60 transition cursor-pointer" data-key="${escapeHtml(lessonKey)}" title="Указать замену или отмену пары">⚡ Замена</button>` : ''}
         </div>
-        <button class="open-journal-btn"
+        ${canEditJournal ? `<button class="open-journal-btn"
           data-group="${escapeHtml(lesson.group || '')}"
           data-lesson="${escapeHtml(lesson.lessonNumber)}"
           data-subgroup="${escapeHtml(lesson.subgroup || '')}"
           data-date="${escapeHtml(lessonDate)}"
           title="Открыть эту пару в журнале">
           <span>📝 В журнал</span>
-        </button>
+        </button>` : ''}
       </div>
     `;
 

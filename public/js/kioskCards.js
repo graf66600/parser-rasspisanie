@@ -67,9 +67,9 @@ export function renderKioskLiveCards() {
 
   if (titleEl) {
     if (bellStatus.status === 'lesson') {
-      titleEl.textContent = `Пары прямо сейчас (${targetLessonNum}-я пара • ${escapeHtml(bellStatus.bell?.startTime)} - ${escapeHtml(bellStatus.bell?.endTime)}):`;
+      titleEl.textContent = `Пары прямо сейчас (${targetLessonNum}-я пара • ${bellStatus.bell?.startTime || ''} - ${bellStatus.bell?.endTime || ''}):`;
     } else if (bellStatus.status === 'break') {
-      titleEl.textContent = `Следующие пары (${targetLessonNum}-я пара • начнётся в ${escapeHtml(bellStatus.bell?.startTime)}):`;
+      titleEl.textContent = `Следующие пары (${targetLessonNum}-я пара • начнётся в ${bellStatus.bell?.startTime || ''}):`;
     } else {
       titleEl.textContent = `Занятия на сегодня (${targetLessonNum}-я пара):`;
     }
@@ -143,7 +143,7 @@ export function renderKioskScheduleModalContent({
           <div class="kiosk-live-banner is-active">
             <span class="kiosk-live-banner-pulse">🔴</span>
             <div class="kiosk-live-banner-content">
-              <div class="kiosk-live-banner-title">СЕЙЧАС ИДЁТ ${bellStatus.currentLessonNum}-я ПАРА (до ${escapeHtml(bellStatus.bell?.endTime)}, осталось ${bellStatus.minutesLeft} мин)</div>
+              <div class="kiosk-live-banner-title">СЕЙЧАС ИДЁТ ${escapeHtml(bellStatus.currentLessonNum)}-я ПАРА (до ${escapeHtml(bellStatus.bell?.endTime)}, осталось ${escapeHtml(bellStatus.minutesLeft)} мин)</div>
               <div class="kiosk-live-banner-sub"><strong>${escapeHtml(fullSubj)}</strong> • ${escapeHtml(otherInfo)} • 📍 ${escapeHtml(liveLesson.classroom || 'Кабинет не указан')}</div>
             </div>
           </div>`;
@@ -152,7 +152,7 @@ export function renderKioskScheduleModalContent({
           <div class="kiosk-live-banner is-idle">
             <span>☕</span>
             <div class="kiosk-live-banner-content">
-              <div class="kiosk-live-banner-title">СЕЙЧАС ИДЁТ ${bellStatus.currentLessonNum}-я ПАРА (до ${escapeHtml(bellStatus.bell?.endTime)})</div>
+              <div class="kiosk-live-banner-title">СЕЙЧАС ИДЁТ ${escapeHtml(bellStatus.currentLessonNum)}-я ПАРА (до ${escapeHtml(bellStatus.bell?.endTime)})</div>
               <div class="kiosk-live-banner-sub">Расписание на сегодня:</div>
             </div>
           </div>`;
@@ -166,8 +166,8 @@ export function renderKioskScheduleModalContent({
           <div class="kiosk-live-banner is-break">
             <span class="kiosk-live-banner-pulse">⏳</span>
             <div class="kiosk-live-banner-content">
-              <div class="kiosk-live-banner-title">СЕЙЧАС ПЕРЕМЕНА (до ${escapeHtml(bellStatus.bell?.startTime)}, осталось ${bellStatus.minutesLeft} мин)</div>
-              <div class="kiosk-live-banner-sub">СЛЕДУЮЩАЯ ПАРА #${bellStatus.targetLessonNum} (в ${escapeHtml(bellStatus.bell?.startTime)}): <strong>${escapeHtml(fullSubj)}</strong> • ${escapeHtml(otherInfo)} • 📍 ${escapeHtml(nextLesson.classroom || 'Кабинет не указан')}</div>
+              <div class="kiosk-live-banner-title">СЕЙЧАС ПЕРЕМЕНА (до ${escapeHtml(bellStatus.bell?.startTime)}, осталось ${escapeHtml(bellStatus.minutesLeft)} мин)</div>
+              <div class="kiosk-live-banner-sub">СЛЕДУЮЩАЯ ПАРА #${escapeHtml(bellStatus.targetLessonNum)} (в ${escapeHtml(bellStatus.bell?.startTime)}): <strong>${escapeHtml(fullSubj)}</strong> • ${escapeHtml(otherInfo)} • 📍 ${escapeHtml(nextLesson.classroom || 'Кабинет не указан')}</div>
             </div>
           </div>`;
       } else {
@@ -175,8 +175,8 @@ export function renderKioskScheduleModalContent({
           <div class="kiosk-live-banner is-break">
             <span>⏳</span>
             <div class="kiosk-live-banner-content">
-              <div class="kiosk-live-banner-title">СЕЙЧАС ПЕРЕМЕНА (до ${escapeHtml(bellStatus.bell?.startTime)}, осталось ${bellStatus.minutesLeft} мин)</div>
-              <div class="kiosk-live-banner-sub">Следующая пара по расписанию звонков: #${bellStatus.targetLessonNum}.</div>
+              <div class="kiosk-live-banner-title">СЕЙЧАС ПЕРЕМЕНА (до ${escapeHtml(bellStatus.bell?.startTime)}, осталось ${escapeHtml(bellStatus.minutesLeft)} мин)</div>
+              <div class="kiosk-live-banner-sub">Следующая пара по расписанию звонков: #${escapeHtml(bellStatus.targetLessonNum)}.</div>
             </div>
           </div>`;
       }

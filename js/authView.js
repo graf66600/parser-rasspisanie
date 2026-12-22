@@ -21,7 +21,7 @@ export function promptTeacherAuth(_teacher, onAuthorized) {
 
 export function updateAuthModeUI() {
   const journalLocked = state.canUseJournal === false || state.isGuestMode;
-  document.querySelectorAll('[data-tab="tabJournal"], [data-tab="tabStudents"]')
+  document.querySelectorAll('[data-tab="tabJournal"], [data-tab="tabStudents"], [data-tab="tabUpload"]')
     .forEach(button => { button.hidden = journalLocked; });
   element('journalGuestNotice')?.classList.toggle('hidden', !journalLocked);
   const accessTitle = element('journalAccessTitle');
@@ -33,7 +33,7 @@ export function updateAuthModeUI() {
     const button = element(id);
     if (button) button.hidden = journalLocked;
   }
-  document.querySelectorAll('#tabStudents button, #tabStudents textarea, #tabStudents input')
+  document.querySelectorAll('#tabStudents button, #tabStudents textarea, #tabStudents input, #tabUpload button, #tabUpload input')
     .forEach(control => { control.disabled = journalLocked; });
   document.querySelectorAll('.grade-select, .status-btn, .subgroup-toggle-badge').forEach(control => {
     control.disabled = journalLocked;

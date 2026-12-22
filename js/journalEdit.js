@@ -7,6 +7,8 @@ import { autoFillTopicForGroup } from './journalView.js';
 import { renderJournalStats } from './journalStats.js';
 import { resetJournalDraft, boundJournalEntry } from './journalDraft.js';
 import { normalizeGroup, effectiveSubgroup, matchesJournalTeacher, matchingGroupOption } from './lessonProgress.js';
+import { escapeHtml } from './attendanceUtils.js';
+import { markJournalClean } from './formGuard.js';
 
 export function findExistingJournalEntry(group, lessonNum, date, subgroup, teacher) {
   if (!state.journalEntries || !Array.isArray(state.journalEntries)) return null;
@@ -78,7 +80,7 @@ function showEditModeNotice(entry) {
       <span class="text-base">✏️</span>
       <div>
         <div class="font-bold text-white">Редактирование занятия</div>
-        <div class="text-[11px] text-amber-200/80">${entry.dateFormatted || entry.date} • Гр. ${entry.group} • ${entry.lessonNumber} пара${entry.subgroup ? ` (${entry.subgroup} п/г)` : ''}</div>
+        <div class="text-[11px] text-amber-200/80">${escapeHtml(entry.dateFormatted || entry.date)} • Гр. ${escapeHtml(entry.group)} • ${escapeHtml(entry.lessonNumber)} пара${entry.subgroup ? ` (${escapeHtml(entry.subgroup)} п/г)` : ''}</div>
       </div>
     </div>
     <button type="button" id="cancelEditNoticeBtn" class="px-2.5 py-1 bg-amber-500/30 hover:bg-amber-500/50 text-white rounded-lg text-[11px] font-semibold transition">Отмена</button>
@@ -88,6 +90,7 @@ function showEditModeNotice(entry) {
   document.getElementById('cancelEditNoticeBtn')?.addEventListener('click', () => {
     notice.classList.add('hidden');
     resetJournalDraft();
+    markJournalClean();
     const g = document.getElementById('journalGroupSelect')?.value;
     const l = document.getElementById('journalLessonNumSelect')?.value;
     updateJournalStudents();

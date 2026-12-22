@@ -173,26 +173,38 @@ export function setupRealtimeSubscription(onScheduleUpdated) {
     }
   }
 
-  // 2. Подписка на журнал занятий (journal_entries)
-  if (!realtimeJournalChannel) {
-    try {
-      realtimeJournalChannel = client
-        .channel('pwa-journal-realtime')
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'journal_entries' },
-          (payload) => {
-            handleJournalRealtimePayload(payload);
-          }
-        )
-        .subscribe((status) => {
-          if (status === 'SUBSCRIBED') {
-            console.log('⚡ Supabase Realtime: подписка на журнал активна');
-          }
-        });
-    } catch (e) {
-      console.warn('Realtime journal subscription error:', e);
+  // 2. Подписка на журнал занятий (только для владельца)
+  syncJournalRealtimeSubscription();
+}
+
+export function syncJournalRealtimeSubscription() {
+  const client = getSupabaseClient();
+  if (!client) return;
+  if (state.canUseJournal !== true) {
+    if (realtimeJournalChannel) {
+      try { void client.removeChannel(realtimeJournalChannel); } catch {}
+      realtimeJournalChannel = null;
     }
+    return;
+  }
+  if (realtimeJournalChannel) return;
+  try {
+    realtimeJournalChannel = client
+      .channel('pwa-journal-realtime')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'journal_entries' },
+        (payload) => {
+          handleJournalRealtimePayload(payload);
+        }
+      )
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          console.log('⚡ Supabase Realtime: подписка на журнал активна');
+        }
+      });
+  } catch (e) {
+    console.warn('Realtime journal subscription error:', e);
   }
 }
 

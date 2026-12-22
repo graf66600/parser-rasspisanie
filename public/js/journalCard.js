@@ -1,9 +1,12 @@
 import { state } from './state.js';
 import { findProgram, lessonType } from './lessonProgress.js';
+import { escapeHtml } from './attendanceUtils.js';
 
 // ==========================================================================
 // JOURNAL CARD: RENDER INDIVIDUAL LESSON RECORD IN HISTORY
 // ==========================================================================
+
+const safeGradeClass = (grade) => ['2', '3', '4', '5'].includes(String(grade)) ? String(grade) : '';
 
 export function formatShortName(fullName) {
   if (!fullName) return '';
@@ -37,29 +40,32 @@ export function createHistoryCardElement(entry, { onDelete, onEdit }) {
 
   const totalStudents = attendKeys.length;
   const cardId = `history_entry_${(entry.id || '').replace(/[^a-zA-Z0-9_]/g, '_')}`;
+  const isLocked = state.canUseJournal === false || Boolean(state.isGuestMode);
 
   card.innerHTML = `
     <div class="history-card-top">
       <div class="history-card-date">
-        <span class="history-badge-num">${entry.calculatedCourseNum ? `По программе №${entry.calculatedCourseNum}` : 'Номер по программе не указан'}</span>
+        <span class="history-badge-num">${entry.calculatedCourseNum ? `По программе №${escapeHtml(entry.calculatedCourseNum)}` : 'Номер по программе не указан'}</span>
         <span class="history-type-badge ${typeClass}">${typeLabel}</span>
-        <span class="history-date-text">${entry.dateFormatted || entry.date} (${entry.lessonNumber} пара)</span>
+        <span class="history-date-text">${escapeHtml(entry.dateFormatted || entry.date)} (${escapeHtml(entry.lessonNumber)} пара)</span>
       </div>
       <div class="flex items-center gap-1.5">
-        <span class="history-group-badge">Гр. ${entry.group}${entry.subgroup ? ' (' + entry.subgroup + ' п/г)' : ''}</span>
-        <button type="button" class="history-edit-btn" title="Загрузить пару в форму для просмотра или редактирования">✏️ Изменить</button>
-        <button type="button" class="history-del-btn" title="Удалить запись">🗑️</button>
+        <span class="history-group-badge">Гр. ${escapeHtml(entry.group)}${entry.subgroup ? ` (${escapeHtml(entry.subgroup)} п/г)` : ''}</span>
+        ${isLocked ? '' : `
+          <button type="button" class="history-edit-btn" title="Загрузить пару в форму для просмотра или редактирования">✏️ Изменить</button>
+          <button type="button" class="history-del-btn" title="Удалить запись">🗑️</button>
+        `}
       </div>
     </div>
 
-    <div class="history-topic">${entry.topic || 'Без темы'}</div>
-    ${entry.notes ? `<div class="history-notes">📝 ${entry.notes}</div>` : ''}
+    <div class="history-topic">${escapeHtml(entry.topic || 'Без темы')}</div>
+    ${entry.notes ? `<div class="history-notes">📝 ${escapeHtml(entry.notes)}</div>` : ''}
 
     <div class="history-details-summary">
       ${absentList.length > 0 ? `
         <div class="history-tag-row tag-row-absent">
           <span class="tag-title">✕ Не были (${absentList.length}):</span>
-          <span class="tag-names">${absentList.map(formatShortName).join(', ')}</span>
+          <span class="tag-names">${absentList.map((n) => escapeHtml(formatShortName(n))).join(', ')}</span>
         </div>
       ` : `
         <div class="history-tag-row tag-row-present">
@@ -70,7 +76,7 @@ export function createHistoryCardElement(entry, { onDelete, onEdit }) {
       ${excusedList.length > 0 ? `
         <div class="history-tag-row tag-row-excused">
           <span class="tag-title">📋 Уважительные (${excusedList.length}):</span>
-          <span class="tag-names">${excusedList.map(formatShortName).join(', ')}</span>
+          <span class="tag-names">${excusedList.map((n) => escapeHtml(formatShortName(n))).join(', ')}</span>
         </div>
       ` : ''}
 
@@ -78,7 +84,7 @@ export function createHistoryCardElement(entry, { onDelete, onEdit }) {
         <div class="history-tag-row tag-row-grades">
           <span class="tag-title">⭐ Оценки (${gradeList.length}):</span>
           <div class="grade-pills-wrap">
-            ${gradeList.map((g) => `<span class="history-grade-pill grade-pill-${g.grade}">${formatShortName(g.name)}: <b>${g.grade}</b></span>`).join('')}
+            ${gradeList.map((g) => `<span class="history-grade-pill ${safeGradeClass(g.grade) ? `grade-pill-${safeGradeClass(g.grade)}` : ''}">${escapeHtml(formatShortName(g.name))}: <b>${escapeHtml(g.grade)}</b></span>`).join('')}
           </div>
         </div>
       ` : ''}
@@ -110,11 +116,12 @@ export function createHistoryCardElement(entry, { onDelete, onEdit }) {
           statusText = '📋 Уважит.';
           statusClass = 'text-amber-400 font-medium';
         }
+        const gCls = safeGradeClass(att.grade);
         return `
           <div class="history-student-item">
-            <span class="item-name"><span class="item-idx">${idx + 1}.</span> ${name}</span>
+            <span class="item-name"><span class="item-idx">${idx + 1}.</span> ${escapeHtml(name)}</span>
             <span class="item-status ${statusClass}">${statusText}</span>
-            <span class="item-grade">${att.grade ? `<b class="grade-badge-${att.grade}">${att.grade}</b>` : '—'}</span>
+            <span class="item-grade">${att.grade ? `<b class="${gCls ? `grade-badge-${gCls}` : ''}">${escapeHtml(att.grade)}</b>` : '—'}</span>
           </div>
         `;
       }).join('')}
@@ -123,11 +130,13 @@ export function createHistoryCardElement(entry, { onDelete, onEdit }) {
 
   card.querySelector('.history-del-btn')?.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (isLocked) return;
     if (typeof onDelete === 'function') onDelete(entry.id);
   });
 
   card.querySelector('.history-edit-btn')?.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (isLocked) return;
     if (typeof onEdit === 'function') onEdit(entry);
   });
 

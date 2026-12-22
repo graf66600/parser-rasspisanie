@@ -1,5 +1,7 @@
 import { setAccountSession } from './accountState.js';
 import { getSupabaseClient } from './supabaseClient.js';
+import { clearAccountStorage } from './accountStorage.js';
+import { getSyncQueue } from './syncStorage.js';
 
 export function authEmail(identity) {
   const value = identity.trim();
@@ -35,9 +37,18 @@ export async function signInWithSupabase(identity, password) {
 export async function signOutFromSupabase() {
   const client = getSupabaseClient();
   if (client) {
-    const { error } = await client.auth.signOut({ scope: 'local' });
+    const online = typeof navigator === 'undefined' || navigator.onLine;
+    let { error } = online
+      ? await client.auth.signOut()
+      : await client.auth.signOut({ scope: 'local' });
+    if (error && online) {
+      ({ error } = await client.auth.signOut({ scope: 'local' }));
+    }
     if (error) throw new Error('Не удалось завершить сеанс. Проверьте подключение.');
   }
+  try {
+    if (getSyncQueue().length === 0) clearAccountStorage();
+  } catch { /* retain local storage if queue state cannot be read safely */ }
   setAccountSession(null, null);
 }
 

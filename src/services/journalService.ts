@@ -182,7 +182,7 @@ export class JournalService {
     const clean = this.normalizeGroup(groupName);
     const groupEntries = this.entries
       .filter((e) => {
-        const matchesGroup = this.normalizeGroup(e.group) === clean || clean.includes(this.normalizeGroup(e.group));
+        const matchesGroup = this.normalizeGroup(e.group) === clean;
         if (!matchesGroup) return false;
         if (!teacherName) return true;
         const isTargetTripolsky = teacherName.toLowerCase().includes('трипольский');
@@ -218,7 +218,7 @@ export class JournalService {
     const clean = this.normalizeGroup(groupName);
     return this.entries
       .filter((e) => {
-        const matchesGroup = this.normalizeGroup(e.group) === clean || clean.includes(this.normalizeGroup(e.group));
+        const matchesGroup = this.normalizeGroup(e.group) === clean;
         if (!matchesGroup) return false;
         if (!teacherName) return true;
         const isTargetTripolsky = teacherName.toLowerCase().includes('трипольский');
@@ -252,16 +252,17 @@ export class JournalService {
    * Удалить запись
    */
   public deleteEntry(id: string): boolean {
-    const initialLen = this.entries.length;
     const target = this.entries.find((e) => e.id === id);
+    if (!target) return false;
+    const beforeDelete = structuredClone(this.entries);
     this.entries = this.entries.filter((e) => e.id !== id);
-    if (this.entries.length !== initialLen) {
-      if (target) {
-        this.refreshCourseLessonNumbers(target.group);
-      }
+    try {
+      this.refreshCourseLessonNumbers(target.group, target.teacher);
       this.saveJournal();
       return true;
+    } catch (error) {
+      this.entries = beforeDelete;
+      throw error;
     }
-    return false;
   }
 }

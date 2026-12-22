@@ -53,8 +53,8 @@ export function parseAsGridMatrix(
 
       const cellLower = cellValue.toLowerCase();
 
-      const matchesTeacher = cellLower.includes(teacherFilter);
-      const matchesSubjectOnly = !matchesTeacher && cellLower.includes(subjectFilter);
+      const matchesTeacher = Boolean(teacherFilter) && cellLower.includes(teacherFilter);
+      const matchesSubjectOnly = !matchesTeacher && Boolean(subjectFilter) && cellLower.includes(subjectFilter);
 
       if (matchesSubjectOnly) {
         const otherTeacherMatch = cellValue.match(/[А-ЯЁ][а-яё]+\s+[А-ЯЁ]\.\s*[А-ЯЁ]\./);
@@ -81,7 +81,7 @@ export function parseAsGridMatrix(
           subject,
           group,
           classroom,
-          teacher: 'Трипольский',
+          teacher: teacherFilter || 'Трипольский',
           weekType: 'all',
         });
       }

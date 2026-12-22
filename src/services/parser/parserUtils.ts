@@ -32,11 +32,18 @@ export function extractLessonNumber(text: string): number | null {
   return null;
 }
 
+export function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 export function extractDayFromText(text: string): number | null {
   if (!text) return null;
   const clean = text.toLowerCase().trim();
   for (const [key, val] of Object.entries(DAY_NAME_TO_NUMBER)) {
-    if (clean.includes(key)) {
+    if (key.length <= 3) {
+      const re = new RegExp(`(?:^|[^а-яёa-z])${escapeRegExp(key)}(?:$|[^а-яёa-z])`, 'i');
+      if (re.test(clean)) return val;
+    } else if (clean.includes(key)) {
       return val;
     }
   }
@@ -49,7 +56,7 @@ export function looksLikeGroupName(text: string): boolean {
   if (lower.includes('день') || lower.includes('пара') || lower.includes('урок') || lower.includes('время')) {
     return false;
   }
-  return /[0-4]\s?[а-яёa-z]{2,5}|[а-яёa-z]{2,4}-\d{2}/i.test(text);
+  return /[0-5]\s?[а-яёa-z]{1,5}|[а-яёa-z]{2,4}-\d{2}/i.test(text);
 }
 
 export function extractClassroom(text: string): string {
@@ -122,8 +129,10 @@ export function getLessonTimes(num: number, bells: LessonTime[]): { startTime: s
 }
 
 export function cleanSubjectName(cellValue: string, teacherFilter: string): string {
-  const cleaned = cellValue
-    .replace(new RegExp(`.*${teacherFilter}[^\\n]*`, 'gi'), '')
+  const withoutTeacher = teacherFilter
+    ? cellValue.replace(new RegExp(`.*${escapeRegExp(teacherFilter)}[^\\n]*`, 'gi'), '')
+    : cellValue;
+  const cleaned = withoutTeacher
     .replace(/(?:каб\.?|ауд\.?|к\.)\s*[0-9а-яА-ЯёЁ\/-]+/gi, '')
     .replace(/\b[1-9]\d{2}[а-яА-Я]?\b/g, '')
     .trim();
@@ -150,18 +159,26 @@ export function deduplicateLessons(lessons: Lesson[]): Lesson[] {
   return result;
 }
 
+const MAX_MERGE_ROWS = 500;
+const MAX_MERGE_COLS = 50;
+const MAX_TOTAL_MERGE_CELLS = 20_000;
+
 export function fillSheetDataMerges(sheet: xlsx.WorkSheet, minRow: number = 2): void {
   if (!sheet || !sheet['!merges']) return;
+  let filledCells = 0;
   for (const merge of sheet['!merges']) {
     if (merge.s.r < minRow) continue;
+    if (merge.e.r - merge.s.r > MAX_MERGE_ROWS || merge.e.c - merge.s.c > MAX_MERGE_COLS) continue;
     const startCellAddress = xlsx.utils.encode_cell(merge.s);
     const startCell = sheet[startCellAddress];
     if (!startCell || startCell.v === undefined || startCell.v === '') continue;
     for (let r = merge.s.r; r <= merge.e.r; r++) {
       for (let c = merge.s.c; c <= merge.e.c; c++) {
+        if (filledCells >= MAX_TOTAL_MERGE_CELLS) return;
         const addr = xlsx.utils.encode_cell({ r, c });
         if (!sheet[addr] || sheet[addr].v === undefined || sheet[addr].v === '') {
           sheet[addr] = { ...startCell };
+          filledCells++;
         }
       }
     }

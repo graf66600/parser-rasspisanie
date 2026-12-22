@@ -1,4 +1,4 @@
-const CACHE_NAME = 'schedule-pwa-v90';
+const CACHE_NAME = 'schedule-pwa-v91';
 const STATIC_ASSETS = [
   './',
   './index.html',

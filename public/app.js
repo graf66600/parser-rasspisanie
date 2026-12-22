@@ -12,7 +12,7 @@ import { openJournalSummary, setupSummaryListeners } from './js/journalSummaryVi
 import { renderJournalStats } from './js/journalStats.js';
 import { setupNotifications } from './js/notifications.js';
 import { setupAuthListeners, promptTeacherAuth, updateAuthModeUI } from './js/authView.js';
-import { setupRealtimeSubscription } from './js/supabaseSync.js';
+import { setupRealtimeSubscription, syncJournalRealtimeSubscription } from './js/supabaseSync.js';
 import { setupKioskEventListeners } from './js/kioskView.js';
 import { setupSyncQueueAutoFlush } from './js/syncQueue.js';
 import { setupFormGuard, checkCanSwitchTab } from './js/formGuard.js';
@@ -82,7 +82,7 @@ const navButtons = document.querySelectorAll('.tab-nav-btn');
 
 export function switchTab(tabId) {
   if (tabId === 'tabUsers' && !canOpenUsers()) return;
-  if ((tabId === 'tabJournal' || tabId === 'tabStudents') && !state.canUseJournal) return;
+  if (['tabJournal', 'tabStudents', 'tabUpload'].includes(tabId) && !state.canUseJournal) return;
   const currentTab = Object.keys(tabs).find((id) => tabs[id] && !tabs[id].classList.contains('hidden'));
   if (!checkCanSwitchTab(tabId, currentTab)) return;
   Object.keys(tabs).forEach((id) => {
@@ -191,10 +191,11 @@ async function initApp() {
     }
   }
   const refreshAccountUI = () => {
-    if (!state.canUseJournal && [tabs.tabJournal, tabs.tabStudents].some(tab => tab && !tab.classList.contains('hidden'))) {
+    if (!state.canUseJournal && [tabs.tabJournal, tabs.tabStudents, tabs.tabUpload].some(tab => tab && !tab.classList.contains('hidden'))) {
       switchTab('tabSchedule');
     }
     updateAuthModeUI();
+    syncJournalRealtimeSubscription();
     selectAccountSchedule();
     document.getElementById('journalSummaryModal')?.classList.add('hidden');
     renderJournalHistory();
@@ -228,7 +229,7 @@ async function initApp() {
   window.addEventListener('pwa_sync_updated', renderJournalHistory);
   window.addEventListener('pwa_journal_updated', renderJournalHistory);
   window.addEventListener('pwa_journal_refresh', async () => {
-    if (!state.isGuestMode && hasUnsavedJournalMarks()) {
+    if (!state.isGuestMode && state.canUseJournal !== false && hasUnsavedJournalMarks()) {
       await saveCurrentJournalEntry({ silent: true });
     }
     await flushSyncQueue();
@@ -264,7 +265,7 @@ async function initApp() {
 
 
   document.getElementById('openSummaryModalBtn')?.addEventListener('click', async () => {
-    if (!state.isGuestMode && hasUnsavedJournalMarks()) {
+    if (!state.isGuestMode && state.canUseJournal !== false && hasUnsavedJournalMarks()) {
       await saveCurrentJournalEntry({ silent: true });
     }
     const currentGroup = document.getElementById('journalGroupSelect')?.value || '51ф';

@@ -48,7 +48,7 @@ export function scheduleCompletion(state, archived = [], overrides = {}, now = n
   const teacher = normalizeTeacher(state.currentTeacher);
   const days = new Map();
   const missing = [];
-  if (!teacher || state.isGuestMode) return { days, missing };
+  if (!teacher || state.isGuestMode || state.canUseJournal === false) return { days, missing };
 
   const records = recordedLessons(state);
   const seen = new Set();

@@ -51,28 +51,33 @@ export function renderManageStudents(onStudentsChanged) {
   `;
   listEl.appendChild(summary);
 
+  const isLocked = state.canUseJournal === false || Boolean(state.isGuestMode);
+  const disabledAttr = isLocked ? 'disabled' : '';
   const massActions = document.createElement('div');
   massActions.className = 'subgroup-mass-actions mb-3';
   massActions.innerHTML = `
-    <button type="button" class="mass-action-btn" id="massSplitHalfBtn" title="Разделить студентов группы поровну (1 и 2 п/г)">⚖️ Пополам (1 и 2)</button>
-    <button type="button" class="mass-action-btn" id="massAllSub1Btn" title="Назначить всех студентов в 1-ю подгруппу">1️⃣ Все в 1 п/г</button>
-    <button type="button" class="mass-action-btn" id="massInvertBtn" title="Поменять подгруппы местами">🔄 Инвертировать (1 ⇄ 2)</button>
+    <button type="button" ${disabledAttr} class="mass-action-btn" id="massSplitHalfBtn" title="Разделить студентов группы поровну (1 и 2 п/г)">⚖️ Пополам (1 и 2)</button>
+    <button type="button" ${disabledAttr} class="mass-action-btn" id="massAllSub1Btn" title="Назначить всех студентов в 1-ю подгруппу">1️⃣ Все в 1 п/г</button>
+    <button type="button" ${disabledAttr} class="mass-action-btn" id="massInvertBtn" title="Поменять подгруппы местами">🔄 Инвертировать (1 ⇄ 2)</button>
   `;
   listEl.appendChild(massActions);
 
   massActions.querySelector('#massSplitHalfBtn')?.addEventListener('click', () => {
+    if (isLocked) return;
     splitGroupSubgroupsEqually(group, students);
     renderManageStudents(onStudentsChanged);
     if (typeof onStudentsChanged === 'function') onStudentsChanged();
   });
 
   massActions.querySelector('#massAllSub1Btn')?.addEventListener('click', () => {
+    if (isLocked) return;
     setAllToSubgroup(group, students, 1);
     renderManageStudents(onStudentsChanged);
     if (typeof onStudentsChanged === 'function') onStudentsChanged();
   });
 
   massActions.querySelector('#massInvertBtn')?.addEventListener('click', () => {
+    if (isLocked) return;
     invertGroupSubgroups(group, students);
     renderManageStudents(onStudentsChanged);
     if (typeof onStudentsChanged === 'function') onStudentsChanged();
@@ -85,14 +90,15 @@ export function renderManageStudents(onStudentsChanged) {
     item.innerHTML = `
       <span class="student-manage-name"><b style="color: #64748b; margin-right: 6px;">${idx + 1}.</b>${escapeHtml(student)}</span>
       <div class="student-subgroup-controls">
-        <button type="button" class="subgroup-pill-btn ${sub === 1 ? 'active-sub1' : ''}" data-sub="1" title="Назначить в 1-ю подгруппу">1 п/г</button>
-        <button type="button" class="subgroup-pill-btn ${sub === 2 ? 'active-sub2' : ''}" data-sub="2" title="Назначить во 2-ю подгруппу">2 п/г</button>
+        <button type="button" ${disabledAttr} class="subgroup-pill-btn ${sub === 1 ? 'active-sub1' : ''}" data-sub="1" title="Назначить в 1-ю подгруппу">1 п/г</button>
+        <button type="button" ${disabledAttr} class="subgroup-pill-btn ${sub === 2 ? 'active-sub2' : ''}" data-sub="2" title="Назначить во 2-ю подгруппу">2 п/г</button>
       </div>
-      <button class="student-del-btn" title="Удалить студента">✕</button>
+      <button type="button" ${disabledAttr} class="student-del-btn" title="Удалить студента">✕</button>
     `;
 
     item.querySelectorAll('.subgroup-pill-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (isLocked) return;
         const targetSub = Number(btn.getAttribute('data-sub'));
         setStudentSubgroup(group, student, targetSub);
         renderManageStudents(onStudentsChanged);
@@ -101,6 +107,7 @@ export function renderManageStudents(onStudentsChanged) {
     });
 
     item.querySelector('.student-del-btn')?.addEventListener('click', () => {
+      if (isLocked) return;
       if (confirm(`Удалить студента ${student}?`)) {
         state.studentsByGroup[group] = state.studentsByGroup[group].filter((s) => s !== student);
         writeAccountValue('pwa_custom_students', JSON.stringify(state.studentsByGroup));
@@ -158,6 +165,7 @@ export function setupStudentsListeners(onStudentsChanged) {
   });
 
   document.getElementById('studentsDropZone')?.addEventListener('click', () => {
+    if (state.canUseJournal === false || state.isGuestMode) return;
     document.getElementById('studentsFileInput')?.click();
   });
 

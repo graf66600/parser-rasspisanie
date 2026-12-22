@@ -2,15 +2,19 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as XLSX from 'xlsx';
 import { CONFIG } from '../config/config.js';
+import { writeJsonAtomic } from './atomicJson.js';
 
 export interface GroupStudentsMap {
   [group: string]: string[];
 }
 
+const isForbiddenKey = (key: string) => key === '__proto__' || key === 'constructor' || key === 'prototype';
+
 export class StudentService {
   private static instance: StudentService;
   private studentsFile: string;
-  private data: GroupStudentsMap = {};
+  private data: GroupStudentsMap = Object.create(null);
+  private loadFailed = false;
 
   private constructor() {
     this.studentsFile = path.resolve(CONFIG.DATA_DIR, 'students.json');
@@ -26,94 +30,31 @@ export class StudentService {
 
   private load(): void {
     try {
+      const next: GroupStudentsMap = Object.create(null);
       if (fs.existsSync(this.studentsFile)) {
         const raw = fs.readFileSync(this.studentsFile, 'utf8');
-        this.data = JSON.parse(raw);
-      } else {
-        // Начальные примеры для групп из расписания
-        this.data = {
-          '11фм': [
-            'Лактионова Диана',
-            'Матвиенко Полина',
-            'Микитюк Ольга',
-            'Парнюк Алевтина',
-            'Пошивак Ярослав',
-            'Рябова Марина',
-            'Сеферов Фатих',
-            'Суюнов Белял',
-            'Трофименко Эвелина',
-            'Троян Ярослав',
-            'Юрченко Алёна',
-          ],
-          '11МС': [
-            'Куропятник',
-            'Кущ',
-            'Литвиненко',
-            'Литостанская',
-            'Лихошерстова',
-            'Лукьянова',
-            'Носикова',
-            'Светловицкая',
-            'Смола',
-            'Таймашова',
-            'Тютюрай',
-            'Федоренко',
-            'Юдко',
-          ],
-          '11ф': [
-            'Марченко',
-            'Маслак',
-            'Миргород',
-            'Новохижин',
-            'Огнева',
-            'Пшеничная',
-            'Сенаторова',
-            'Силина',
-            'Тарасюк',
-            'Чернега',
-            'Шкурина',
-          ],
-          '51ф': [
-            'Александров Михаил Сергеевич',
-            'Беляева Анна Дмитриевна',
-            'Волков Даниил Александрович',
-            'Григорьева Екатерина Павловна',
-            'Дмитриев Артем Игоревич',
-            'Ермакова София Максимовна',
-            'Жуков Кирилл Олегович',
-            'Иванова Полина Романовна',
-            'Ковалев Никита Денисович',
-            'Морозова Алиса Владимировна',
-          ],
-          '31фм': [
-            'Андреев Денис Викторович',
-            'Борисова Вероника Андреевна',
-            'Васильев Илья Алексеевич',
-            'Гордеев Егор Тимофеевич',
-            'Давыдова Дарья Михайловна',
-            'Зайцев Максим Константинович',
-            'Кипарис',
-            'Кузнецова Ксения Сергеевна',
-            'Лебедев Арсений Даниилович',
-          ],
-        };
-        this.save();
+        const parsed: unknown = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          throw new Error('Некорректный формат файла студентов');
+        }
+        for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+          if (isForbiddenKey(key) || !Array.isArray(value)) continue;
+          next[key] = value.map((item) => String(item));
+        }
       }
+      this.data = next;
     } catch (err) {
-      console.error('Ошибка загрузки студентов:', err);
-      this.data = {};
+      this.loadFailed = true;
+      console.error('Ошибка загрузки студентов (запись заблокирована для сохранности данных):', err);
+      this.data = Object.create(null);
     }
   }
 
   private save(): void {
-    try {
-      if (!fs.existsSync(CONFIG.DATA_DIR)) {
-        fs.mkdirSync(CONFIG.DATA_DIR, { recursive: true });
-      }
-      fs.writeFileSync(this.studentsFile, JSON.stringify(this.data, null, 2), 'utf8');
-    } catch (err) {
-      console.error('Ошибка сохранения студентов:', err);
+    if (this.loadFailed) {
+      throw new Error('Исходный файл студентов не прочитан. Перезапись запрещена до восстановления.');
     }
+    writeJsonAtomic(this.studentsFile, this.data);
   }
 
   public normalizeGroup(group: string): string {
@@ -126,30 +67,30 @@ export class StudentService {
 
   public getStudents(group: string): string[] {
     const clean = this.normalizeGroup(group);
-    // Точное или частичное совпадение
-    const key = Object.keys(this.data).find(
-      (k) => this.normalizeGroup(k) === clean || clean.includes(this.normalizeGroup(k))
-    );
+    if (!clean) return [];
+    const key = Object.keys(this.data).find((k) => this.normalizeGroup(k) === clean);
     return key ? [...this.data[key]] : [];
   }
 
   public setStudents(group: string, students: string[]): void {
+    const groupKey = group.trim();
+    if (!groupKey || isForbiddenKey(groupKey)) return;
     const cleanList = students
       .map((s) => s.trim().replace(/^[\d\s\.\,\-\)\(\]]+/, '').trim())
       .filter((s) => s.length > 0);
 
     // Удаляем дубликаты
     const unique = Array.from(new Set(cleanList));
-    this.data[group.trim()] = unique;
+    this.data[groupKey] = unique;
     this.save();
   }
 
   public addStudent(group: string, studentName: string): void {
     const trimmed = studentName.trim().replace(/^[\d\s\.\,\-\)\(\]]+/, '').trim();
-    if (!trimmed) return;
-
     const groupKey = group.trim();
-    if (!this.data[groupKey]) {
+    if (!trimmed || !groupKey || isForbiddenKey(groupKey)) return;
+
+    if (!Object.prototype.hasOwnProperty.call(this.data, groupKey)) {
       this.data[groupKey] = [];
     }
 

@@ -21,19 +21,6 @@ export function initStudentSubgroups() {
       state.studentSubgroups = {};
     }
   }
-
-  // Значение по умолчанию: Кипарис в 31фм относится ко 2-й подгруппе
-  const g31 = Object.keys(state.studentSubgroups).find(
-    (k) => normalizeGroupName(k) === '31фм'
-  );
-  const targetKey = g31 || '31фм';
-  if (!state.studentSubgroups[targetKey]) {
-    state.studentSubgroups[targetKey] = {};
-  }
-  if (!state.studentSubgroups[targetKey]['Кипарис']) {
-    state.studentSubgroups[targetKey]['Кипарис'] = 2;
-  }
-
   return state.studentSubgroups;
 }
 
@@ -58,10 +45,6 @@ export function getStudentSubgroup(group, studentName, originalIndex = 0, totalS
     }
   }
 
-  if (cleanGroup === '31фм' && String(studentName || '').toLowerCase().includes('кипарис')) {
-    return 2;
-  }
-
   const teacherSubgroup = solePracticeSubgroup(state, group);
   if (teacherSubgroup) return Number(teacherSubgroup);
   const mid = Math.ceil(Math.max(totalStudents, 1) / 2);
@@ -69,6 +52,7 @@ export function getStudentSubgroup(group, studentName, originalIndex = 0, totalS
 }
 
 export function setStudentSubgroup(group, studentName, subgroup) {
+  if (state.canUseJournal === false || state.isGuestMode) return;
   initStudentSubgroups();
   const subNum = Number(subgroup) === 1 ? 1 : 2;
   const cleanGroup = normalizeGroupName(group);
@@ -88,6 +72,7 @@ export function setStudentSubgroup(group, studentName, subgroup) {
 }
 
 export function splitGroupSubgroupsEqually(group, studentsList = []) {
+  if (state.canUseJournal === false || state.isGuestMode) return;
   initStudentSubgroups();
   const cleanGroup = normalizeGroupName(group);
   let targetKey = Object.keys(state.studentSubgroups).find(
@@ -100,11 +85,7 @@ export function splitGroupSubgroupsEqually(group, studentsList = []) {
 
   const mid = Math.ceil(studentsList.length / 2);
   studentsList.forEach((s, idx) => {
-    let sub = idx < mid ? 1 : 2;
-    if (cleanGroup === '31фм' && String(s || '').toLowerCase().includes('кипарис')) {
-      sub = 2;
-    }
-    state.studentSubgroups[targetKey][s] = sub;
+    state.studentSubgroups[targetKey][s] = idx < mid ? 1 : 2;
   });
 
   saveSubgroupsLocally();
@@ -112,6 +93,7 @@ export function splitGroupSubgroupsEqually(group, studentsList = []) {
 }
 
 export function setAllToSubgroup(group, studentsList = [], subNum = 1) {
+  if (state.canUseJournal === false || state.isGuestMode) return;
   initStudentSubgroups();
   const cleanGroup = normalizeGroupName(group);
   let targetKey = Object.keys(state.studentSubgroups).find(
@@ -131,6 +113,7 @@ export function setAllToSubgroup(group, studentsList = [], subNum = 1) {
 }
 
 export function invertGroupSubgroups(group, studentsList = []) {
+  if (state.canUseJournal === false || state.isGuestMode) return;
   initStudentSubgroups();
   const cleanGroup = normalizeGroupName(group);
   let targetKey = Object.keys(state.studentSubgroups).find(

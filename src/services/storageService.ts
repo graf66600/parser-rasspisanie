@@ -2,11 +2,13 @@ import fs from 'fs';
 import path from 'path';
 import { UserScheduleData, UserScheduleDataSchema, UserSettings, Lesson } from '../types/schedule.js';
 import { CONFIG, DEFAULT_BELLS } from '../config/config.js';
+import { writeJsonAtomic } from './atomicJson.js';
 
 export class StorageService {
   private static instance: StorageService;
   private cache: Map<number, UserScheduleData> = new Map();
   private filePath: string = CONFIG.SCHEDULES_FILE;
+  private loadFailed = false;
 
   private constructor() {
     this.ensureDataDir();
@@ -43,18 +45,16 @@ export class StorageService {
         }
       }
     } catch (err) {
-      console.error('Ошибка загрузки расписаний с диска:', err);
+      this.loadFailed = true;
+      console.error('Ошибка загрузки расписаний с диска (перезапись заблокирована):', err);
     }
   }
 
   private saveToDisk(): void {
-    try {
-      this.ensureDataDir();
-      const allData = Array.from(this.cache.values());
-      fs.writeFileSync(this.filePath, JSON.stringify(allData, null, 2), 'utf-8');
-    } catch (err) {
-      console.error('Ошибка сохранения расписаний на диск:', err);
+    if (this.loadFailed) {
+      throw new Error('Исходный файл расписаний повреждён. Перезапись запрещена.');
     }
+    writeJsonAtomic(this.filePath, Array.from(this.cache.values()));
   }
 
   public getUserSchedule(userId: number): UserScheduleData | null {

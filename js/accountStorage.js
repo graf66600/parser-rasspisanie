@@ -19,3 +19,13 @@ export function writeAccountValue(key, value) {
 export function removeAccountValue(key) {
   if (accountHasRecords()) localStorage.removeItem(scopedKey(key));
 }
+export function clearAccountStorage() {
+  if (!accountHasRecords() || typeof localStorage === 'undefined') return;
+  const suffix = `:account:${namespace}`;
+  const toRemove = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key && key.endsWith(suffix)) toRemove.push(key);
+  }
+  for (const key of toRemove) localStorage.removeItem(key);
+}

@@ -20,9 +20,9 @@ import {
 import { loadEntryToForm, findExistingJournalEntry } from './journalEdit.js';
 import { enqueueJournalEntry, flushSyncQueue } from './syncQueue.js';
 import { clearJournalTombstone } from './syncStorage.js';
-import { captureJournalMarks, boundJournalEntry, getJournalDraft, markJournalMarksEdited } from './journalDraft.js';
+import { captureJournalMarks, boundJournalEntry, getJournalDraft, resetJournalDraft, markJournalMarksEdited } from './journalDraft.js';
 import { mergeJournalEntry } from './journalMerge.js';
-import { ensureJournalRecovery, archiveJournalConflicts } from './journalRecovery.js';
+import { ensureJournalRecovery, archiveJournalConflicts, readLocalJournal } from './journalRecovery.js';
 import { markJournalClean, markJournalDirty } from './formGuard.js';
 
 export { updateJournalStudents, loadJournalHistory, renderJournalHistory, deleteJournalEntry };
@@ -108,12 +108,17 @@ export function setupJournalListeners() {
   });
   lessonSel?.addEventListener('change', handleFormSelectionChange);
   subgSel?.addEventListener('change', () => {
-    // Subgroup is a roster filter while editing; do not rehydrate over an unsaved draft.
     const loaded = getJournalDraft().entry;
-    if (!loaded) { handleFormSelectionChange(); return; }
-    captureJournalMarks();
-    updateJournalStudents();
-    renderJournalStats(groupSel?.value);
+    if (loaded && !Number(loaded.subgroup)) {
+      // Whole-group lecture: subgroup selector filters visible students without losing hidden marks.
+      captureJournalMarks();
+      updateJournalStudents();
+      renderJournalStats(groupSel?.value);
+      return;
+    }
+    // New entry or subgroup-bound entry: reset draft so marks never leak across subgroups.
+    resetJournalDraft();
+    handleFormSelectionChange();
   });
   dateInput?.addEventListener('change', handleFormSelectionChange);
 
@@ -129,6 +134,7 @@ export function setupJournalListeners() {
   });
 
   document.getElementById('markAllPresentBtn')?.addEventListener('click', () => {
+    if (state.isGuestMode || state.canUseJournal === false) return;
     document.querySelectorAll('#journalStudentsList .student-row').forEach((row) => {
       row.querySelectorAll('.status-btn').forEach((b) => {
         if (b.getAttribute('data-val') === 'present') b.classList.add('active');
@@ -146,6 +152,7 @@ export function setupJournalListeners() {
   });
 
   document.getElementById('resetAttendanceBtn')?.addEventListener('click', () => {
+    if (state.isGuestMode || state.canUseJournal === false) return;
     document.querySelectorAll('#journalStudentsList .student-row').forEach((row) => {
       row.querySelectorAll('.status-btn').forEach((b) => {
         if (b.getAttribute('data-val') === 'absent') b.classList.add('active');
@@ -216,20 +223,30 @@ export async function saveCurrentJournalEntry({ silent = false } = {}) {
   const courseLessonNumber = rec?.text === topic ? rec.number : selectedLesson
     ? program.lessons.filter(l => l.type === selectedLesson.type).indexOf(selectedLesson) + 1 : existing?.courseLessonNumber ?? null;
 
-  const latest = (state.journalEntries || []).find(entry => entry.id === existing?.id);
-  const reconciled = mergeJournalEntry({ ...existing, attendance: captureJournalMarks() }, latest, existing, true);
-  if (reconciled.fields.length) archiveJournalConflicts([{ id: existing.id, local: reconciled.entry,
-    remote: latest, fields: reconciled.fields, paths: reconciled.paths }]);
-  const attendance = reconciled.entry.attendance;
-
   const subg = subgroupVal ? `_sub${subgroupVal}` : '';
   const entryId = existing?.id || `${group}${subg}_${date}_${lessonNumber}_${encodeURIComponent(currentTeacher)}`;
 
+  let saved;
+  try {
+    saved = readLocalJournal();
+  } catch (error) {
+    if (!silent) alert('Локальный журнал повреждён. Скачайте резервную копию перед сохранением.');
+    return { saved: false, reason: 'storage' };
+  }
+  const collision = !existing ? saved.find((e) => e.id === entryId) : null;
+  const baseEntry = existing || collision || null;
+  const latest = baseEntry?.id ? (state.journalEntries || []).find((e) => e.id === baseEntry.id) : undefined;
+  const reconciled = mergeJournalEntry({ ...(baseEntry || {}), attendance: captureJournalMarks() }, latest, baseEntry || undefined, true);
+  if (reconciled.fields.length) {
+    archiveJournalConflicts([{ id: entryId, local: reconciled.entry, remote: latest, fields: reconciled.fields, paths: reconciled.paths }]);
+  }
+  const attendance = reconciled.entry.attendance;
+
   const entry = {
-    ...existing,
+    ...(baseEntry || {}),
     id: entryId,
     date,
-    dateFormatted: existing?.dateFormatted || date,
+    dateFormatted: baseEntry?.dateFormatted || date,
     group,
     subgroup: subgroupVal,
     teacher: currentTeacher,
@@ -242,7 +259,6 @@ export async function saveCurrentJournalEntry({ silent = false } = {}) {
     attendance,
   };
 
-  const saved = JSON.parse(readAccountValue('pwa_journal') || '[]');
   const idx = saved.findIndex((e) => e.id === entry.id);
   if (idx !== -1) saved[idx] = entry;
   else saved.push(entry);

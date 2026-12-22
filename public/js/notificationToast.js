@@ -43,7 +43,7 @@ export function showInAppToast({ title, body, icon = '🔔', duration = 7000, on
 
   toast.innerHTML = `
     <div class="pwa-toast-icon-wrap">
-      <span class="pwa-toast-icon">${icon}</span>
+      <span class="pwa-toast-icon">${escapeHtml(icon)}</span>
     </div>
     <div class="pwa-toast-content">
       <div class="pwa-toast-title">${escapeHtml(title || 'Уведомление')}</div>

@@ -63,8 +63,9 @@ export function renderSummaryTable(group) {
       const att = studentAttendance(entry, student);
       if (!att) return `<td class="cell-mark cell-empty">—</td>`;
       const conflicts = att._alternatives && Object.keys(att._alternatives).length;
+      const gradeCls = att.grade && ['2', '3', '4', '5'].includes(String(att.grade)) ? `grade-${att.grade}` : '';
       const cls = conflicts ? 'cell-conflict' : att.status === 'absent' ? 'cell-absent'
-        : att.status === 'excused' ? 'cell-excused' : att.grade ? 'cell-grade grade-' + escapeHtml(att.grade) : 'cell-present';
+        : att.status === 'excused' ? 'cell-excused' : att.grade ? `cell-grade ${gradeCls}`.trim() : 'cell-present';
       return `<td class="cell-mark ${cls}" title="${escapeHtml(student)}: ${escapeHtml(att.comment || attendanceText(att))}">${escapeHtml(attendanceText(att))}${conflicts ? '<small>разные записи</small>' : ''}</td>`;
     }).join('');
 
@@ -101,12 +102,14 @@ export function renderSummaryTable(group) {
   const { counts } = report;
   const scheduledCount = entries.length - report.entries.length;
   const dateHeaders = entries.map((e, idx) => {
-    const d = e.date ? formatScheduleDate(e.date, false) : `Урок ${idx + 1}`;
+    const validDate = /^\d{4}-\d{2}-\d{2}$/.test(String(e.date || ''));
+    const d = validDate ? escapeHtml(formatScheduleDate(e.date, false)) : `Урок ${idx + 1}`;
+    const fullDate = validDate ? escapeHtml(formatScheduleDate(e.date)) : 'дата не указана';
     const type = lessonType(e, program);
     const typeShort = shortTypes[type] || '—';
-    const subgLbl = e.subgroup ? ` (${e.subgroup})` : '';
+    const subgLbl = e.subgroup ? ` (${escapeHtml(e.subgroup)})` : '';
     const attTag = !e.scheduleOnly && isAttestationEntry(e, program) && type !== 'exam' ? ' · Атт.' : '';
-    return `<th class="header-lesson" title="Пара №${idx + 1}${e.subgroup ? ` (подгр. ${e.subgroup})` : ''} (${e.date ? formatScheduleDate(e.date) : 'дата не указана'}): ${escapeHtml(e.topic || 'Без темы')}">
+    return `<th class="header-lesson" title="Пара №${idx + 1}${e.subgroup ? ` (подгр. ${escapeHtml(e.subgroup)})` : ''} (${fullDate}): ${escapeHtml(e.topic || 'Без темы')}">
       <div class="h-date">${d}</div>
       <div class="h-type">${typeShort}${subgLbl}${attTag}${e.scheduleOnly ? ' · план' : ''}</div>
     </th>`;

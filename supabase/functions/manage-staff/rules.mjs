@@ -29,7 +29,9 @@ export const isOwner = (configured, user) => isUuid(configured) && user?.id === 
 
 export function sessionId(token) {
   try {
-    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    const raw = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = raw + '='.repeat((4 - (raw.length % 4)) % 4);
+    const payload = JSON.parse(atob(padded));
     return isUuid(payload.session_id) ? payload.session_id : null;
   } catch {
     return null;

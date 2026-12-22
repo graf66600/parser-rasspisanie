@@ -6,6 +6,7 @@ import { getStudentSubgroup, setStudentSubgroup } from './studentSubgroups.js';
 import { captureJournalMarks, getJournalDraft, journalStudents, attendanceKey, markJournalMarksEdited } from './journalDraft.js';
 import { normalizeGroup } from './lessonProgress.js';
 import { markJournalDirty } from './formGuard.js';
+import { escapeHtml } from './attendanceUtils.js';
 
 export function updateJournalStudents() {
   const groupSel = document.getElementById('journalGroupSelect');
@@ -45,7 +46,7 @@ export function updateJournalStudents() {
   if (filteredStudents.length === 0) {
     listEl.innerHTML = `
       <div style="text-align: center; color: #64748b; padding: 16px 12px; font-size: 12px; background: rgba(15,23,42,0.4); border-radius: 12px; border: 1px dashed #334155;">
-        В выбранной подгруппе группы ${group} пока нет студентов.<br>
+        В выбранной подгруппе группы ${escapeHtml(group)} пока нет студентов.<br>
         <span style="color: #94a3b8; font-size: 11px;">Перейдите во вкладку «Студенты», чтобы настроить список и распределение по подгруппам.</span>
       </div>`;
     return;

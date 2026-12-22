@@ -16,6 +16,9 @@ import { enqueueJournalDeletion, flushSyncQueue } from './syncQueue.js';
 import { getSyncQueue, getJournalTombstones, hasPendingJournalMutation, markJournalTombstone } from './syncStorage.js';
 import { mergeJournalLists } from './journalMerge.js';
 import { readLocalJournal, recoverQueuedJournal, ensureJournalRecovery, getJournalBaseline, rememberJournalBaseline, archiveJournalConflicts } from './journalRecovery.js';
+import { getJournalDraft, resetJournalDraft } from './journalDraft.js';
+import { markJournalClean } from './formGuard.js';
+import { updateJournalStudents } from './journalAttendance.js';
 
 export function deleteJournalEntry(id) {
   if (state.canUseJournal === false || state.isGuestMode) return;
@@ -31,6 +34,12 @@ export function deleteJournalEntry(id) {
   } catch (error) {
     alert('Не удалось сохранить удаление. Выгрузите резервную копию и освободите место.');
     return;
+  }
+  if (getJournalDraft().entry?.id === id) {
+    resetJournalDraft();
+    markJournalClean();
+    document.getElementById('journalEditNotice')?.classList.add('hidden');
+    updateJournalStudents();
   }
   void flushSyncQueue();
 
