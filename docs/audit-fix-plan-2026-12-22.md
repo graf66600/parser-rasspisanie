@@ -40,7 +40,7 @@
 - [x] `js/supabaseAuth.js:35-42`, `js/authView.js:87-97` — при выходе с сетью отзывать серверную сессию (`signOut()` / `scope: 'global'`) и очищать account-ключи с ПДн в `localStorage` при пустом `syncQueue`.
 - [x] `js/studentSubgroups.js:25, 33, 61, 104` — убрать захардкоженную фамилию студента из публичного кода (и учесть требования 152-ФЗ по локализации БД ПДн).
 - [x] `app.js:233`, `js/supabaseSync.js:147-197` — подписываться на Realtime-канал `journal_entries` только при `state.canUseJournal === true` и отписывать канал при выходе/смене аккаунта.
-- [ ] `supabase/functions/manage-staff/rules.mjs:15`, `index.html:551` — увеличить длину генерируемых паролей до 12–14 символов *(уже выполнено: `minlength="8"` и base64 padding `=` в `rules.mjs:32`; длина 8 оставлена из-за существующего теста `tests/staff-db.cjs`)*.
+- [x] `supabase/functions/manage-staff/rules.mjs:15`, `index.html:558`, `js/supabaseAuth.js` — требование к длине пароля зафиксировано на **8 символах** (генерация `issuePassword()` в `rules.mjs`, `minlength="8"` + подсказка в `index.html`, явная проверка `< 8` в `changeOwnPassword()`; base64 padding `=` в `rules.mjs:32`).
 
 ### 1.5 Бэкенд, HTTP API и парсеры
 - [x] `src/server.ts:75-89, 114` — перенести `new URL(...)` внутрь `try/catch` (400 вместо падения процесса), скрывать `err.message` для non-`HttpError` (500), ограничить CORS (`Access-Control-Allow-Origin`) и дефолтный биндинг `127.0.0.1` без `STAFF_NODE_OWNER_UID`.

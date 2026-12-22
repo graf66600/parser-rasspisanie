@@ -1,4 +1,4 @@
-const CACHE_NAME = 'schedule-pwa-v92';
+const CACHE_NAME = 'schedule-pwa-v93';
 const CRITICAL_ASSETS = [
   './',
   './index.html',

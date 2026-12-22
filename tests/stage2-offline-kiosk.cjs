@@ -7,13 +7,13 @@ test('index.html has no external CDN dependencies and sw.js normalizes cache wit
   const html = readFileSync('index.html', 'utf8');
   assert.doesNotMatch(html, /cdn\.tailwindcss\.com/);
   assert.doesNotMatch(html, /cdn\.jsdelivr\.net/);
-  assert.match(html, /\.\/css\/tailwind-base\.css\?v=92/);
-  assert.match(html, /\.\/css\/tailwind-utilities\.css\?v=92/);
-  assert.match(html, /\.\/vendor\/supabase\.min\.js\?v=92/);
-  assert.match(html, /\.\/app\.js\?v=92/);
+  assert.match(html, /\.\/css\/tailwind-base\.css\?v=93/);
+  assert.match(html, /\.\/css\/tailwind-utilities\.css\?v=93/);
+  assert.match(html, /\.\/vendor\/supabase\.min\.js\?v=93/);
+  assert.match(html, /\.\/app\.js\?v=93/);
 
   const sw = readFileSync('sw.js', 'utf8');
-  assert.match(sw, /const CACHE_NAME = 'schedule-pwa-v92'/);
+  assert.match(sw, /const CACHE_NAME = 'schedule-pwa-v93'/);
   assert.match(sw, /function normalizeCacheKey/);
   assert.match(sw, /\.\/vendor\/supabase\.min\.js/);
   assert.match(sw, /\.\/vendor\/xlsx\.full\.min\.js/);
@@ -267,4 +267,41 @@ test('syncQueue breaks on CLOUD_AUTH_REQUIRED/401/SYNC_NETWORK and supports subg
   await q.namespace.flushSyncQueue();
   await waitIdle();
   assert.equal(q.namespace.getSyncQueue().length, 0);
+});
+
+test('password policy enforces 8 characters on change and generation', async () => {
+  const html = readFileSync('index.html', 'utf8');
+  assert.match(html, /id="personalPassword"[^>]*minlength="8"/);
+  assert.match(html, /id="personalPassword"[^>]*placeholder="Минимум 8 символов"/);
+
+  const rules = new SourceTextModule(readFileSync('supabase/functions/manage-staff/rules.mjs', 'utf8'), {
+    context: createContext({ crypto: require('node:crypto').webcrypto }),
+  });
+  await rules.link(() => {});
+  await rules.evaluate();
+  assert.equal(rules.namespace.issuePassword().length, 8);
+
+  let updated = null;
+  const context = createContext({
+    navigator: { onLine: true },
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+  });
+  const auth = new SourceTextModule(readFileSync('js/supabaseAuth.js', 'utf8'), { context });
+  await auth.link((name) => {
+    if (name === './accountState.js') return new SyntheticModule(['clearCachedOwnerAccess', 'setAccountSession'], function () {
+      this.setExport('clearCachedOwnerAccess', () => {});
+      this.setExport('setAccountSession', () => {});
+    }, { context });
+    if (name === './supabaseClient.js') return new SyntheticModule(['getSupabaseClient'], function () {
+      this.setExport('getSupabaseClient', () => ({ auth: { updateUser: async (p) => { updated = p.password; return { error: null }; } } }));
+    }, { context });
+    if (name === './state.js') return new SyntheticModule(['state'], function () { this.setExport('state', { currentUser: null }); }, { context });
+    if (name === './accountStorage.js') return new SyntheticModule(['clearAccountStorage'], function () { this.setExport('clearAccountStorage', () => {}); }, { context });
+    if (name === './syncStorage.js') return new SyntheticModule(['getSyncQueue'], function () { this.setExport('getSyncQueue', () => []); }, { context });
+  });
+  await auth.evaluate();
+  await assert.rejects(auth.namespace.changeOwnPassword('1234567'), /не менее 8 символов/);
+  assert.equal(updated, null);
+  await auth.namespace.changeOwnPassword('12345678');
+  assert.equal(updated, '12345678');
 });

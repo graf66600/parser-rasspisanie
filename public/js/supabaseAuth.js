@@ -68,8 +68,11 @@ export async function restoreSupabaseSession() {
 }
 
 export async function changeOwnPassword(password) {
+  if (String(password || '').length < 8) {
+    throw new Error('Пароль должен содержать не менее 8 символов.');
+  }
   const client = getSupabaseClient();
   if (!client || !navigator.onLine) throw new Error('Для смены пароля подключитесь к сети.');
   const { error } = await client.auth.updateUser({ password });
-  if (error) throw new Error('Пароль не изменён. Проверьте требования к паролю или войдите повторно.');
+  if (error) throw new Error('Пароль не изменён. Требуется минимум 8 символов, либо войдите повторно.');
 }
