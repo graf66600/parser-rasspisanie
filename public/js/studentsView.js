@@ -11,7 +11,14 @@ import {
   splitGroupSubgroupsEqually,
   setAllToSubgroup,
   invertGroupSubgroups,
+  removeStudentSubgroup,
 } from './studentSubgroups.js';
+import {
+  isAllowedStudentFile,
+  decodeStudentText,
+  parseStudentTextLines,
+  parseStudentRows,
+} from './studentsImport.js';
 
 async function ensureXLSX() {
   if (window.XLSX) return window.XLSX;
@@ -136,6 +143,7 @@ export function renderManageStudents(onStudentsChanged) {
       if (isLocked) return;
       if (confirm(`Удалить студента ${student}?`)) {
         state.studentsByGroup[group] = state.studentsByGroup[group].filter((s) => s !== student);
+        removeStudentSubgroup(group, student);
         writeAccountValue('pwa_custom_students', JSON.stringify(state.studentsByGroup));
         enqueueStudentMutation(group, student, 'delete');
         renderManageStudents(onStudentsChanged);
@@ -152,8 +160,8 @@ export function setupStudentsListeners(onStudentsChanged) {
     renderManageStudents(onStudentsChanged);
   });
 
-  document.getElementById('addStudentBtn')?.addEventListener('click', () => {
-    if (state.canUseJournal === false) return;
+  const addSingleStudent = () => {
+    if (state.canUseJournal === false || state.isGuestMode) return;
     const input = document.getElementById('newStudentNameInput');
     const group = document.getElementById('manageGroupSelect')?.value;
     const name = input?.value.trim();
@@ -170,6 +178,11 @@ export function setupStudentsListeners(onStudentsChanged) {
     input.value = '';
     renderManageStudents(onStudentsChanged);
     if (typeof onStudentsChanged === 'function') onStudentsChanged();
+  };
+
+  document.getElementById('addStudentBtn')?.addEventListener('click', addSingleStudent);
+  document.getElementById('newStudentNameInput')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); addSingleStudent(); }
   });
 
   const handleBulkText = (replaceMode) => {
@@ -190,53 +203,29 @@ export function setupStudentsListeners(onStudentsChanged) {
   document.getElementById('appendBulkStudentsBtn')?.addEventListener('click', () => handleBulkText(false));
   document.getElementById('saveBulkStudentsBtn')?.addEventListener('click', () => handleBulkText(true));
 
-  document.getElementById('studentsDropZone')?.addEventListener('click', () => {
-    if (state.canUseJournal === false || state.isGuestMode) return;
-    document.getElementById('studentsFileInput')?.click();
-  });
-
-  document.getElementById('studentsFileInput')?.addEventListener('change', async (e) => {
+  const handleStudentFile = async (file) => {
     if (state.canUseJournal === false || state.isGuestMode) return;
     const accountVersion = accountStorageVersion();
-    const file = e.target.files?.[0];
     const group = document.getElementById('manageGroupSelect')?.value;
     if (!file || !group) return;
-    const isExcel = /\.(xlsx|xls)$/i.test(file.name);
-    if (isExcel) {
-      try {
-        await ensureXLSX();
-      } catch {
-        alert('Не удалось загрузить библиотеку для чтения Excel');
-        return;
-      }
+    const check = isAllowedStudentFile(file);
+    if (!check.ok) { alert(check.error); return; }
+    if (check.isExcel) {
+      try { await ensureXLSX(); } catch { alert('Не удалось загрузить библиотеку для чтения Excel'); return; }
     }
-
     const reader = new FileReader();
-    reader.onload = function(evt) {
+    reader.onload = (evt) => {
       if (accountVersion !== accountStorageVersion()) return;
       try {
         const data = evt.target.result;
         let names = [];
-        if (isExcel) {
-          if (window.XLSX) {
-            const wb = window.XLSX.read(data, { type: 'binary' });
-            const firstSheet = wb.Sheets[wb.SheetNames[0]];
-            const rows = window.XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
-            for (const r of rows) {
-              for (const c of (r || [])) {
-                const val = String(c || '').trim();
-                if (val && !val.match(/^(№|п\/п|фио|студент|список)/i)) {
-                  const cleaned = val.replace(/^[\d\s\.\,\-\)\(\]]+/, '').trim();
-                  if (cleaned.length >= 3 && cleaned.includes(' ')) names.push(cleaned);
-                }
-              }
-            }
-          }
+        if (check.isExcel && window.XLSX) {
+          const wb = window.XLSX.read(data, { type: 'binary' });
+          const firstSheet = wb.Sheets[wb.SheetNames[0]];
+          names = parseStudentRows(window.XLSX.utils.sheet_to_json(firstSheet, { header: 1 }));
         } else {
-          const text = new TextDecoder('utf-8').decode(data);
-          names = text.split(/\r?\n/).map((l) => l.trim().replace(/^[\d\s\.\,\-\)\(\]]+/, '').trim()).filter((l) => l.length > 2);
+          names = parseStudentTextLines(decodeStudentText(data));
         }
-
         if (names.length > 0) {
           const replaceMode = Boolean(document.getElementById('studentsImportReplaceCheckbox')?.checked);
           const result = applyImportedStudents(group, names, replaceMode, onStudentsChanged);
@@ -245,16 +234,38 @@ export function setupStudentsListeners(onStudentsChanged) {
               ? `✅ Список группы ${group} заменён (${result.count} студ., удалено: ${result.removed}).`
               : `✅ Добавлено ${result.added} студ. в группу ${group} (всего: ${result.count}).`);
           }
-        } else {
-          alert('В файле не найдено ФИО студентов');
-        }
-      } catch {
-        alert('Ошибка парсинга файла со студентами');
-      }
+        } else alert('В файле не найдено ФИО студентов');
+      } catch { alert('Ошибка парсинга файла со студентами'); }
     };
-
-    if (isExcel) reader.readAsBinaryString(file);
+    if (check.isExcel) reader.readAsBinaryString(file);
     else reader.readAsArrayBuffer(file);
+  };
+
+  const dropZone = document.getElementById('studentsDropZone');
+  dropZone?.addEventListener('click', () => {
+    if (state.canUseJournal === false || state.isGuestMode) return;
+    document.getElementById('studentsFileInput')?.click();
+  });
+  ['dragenter', 'dragover'].forEach((ev) => {
+    dropZone?.addEventListener(ev, (e) => {
+      e.preventDefault(); e.stopPropagation();
+      dropZone.classList.add('border-blue-500', 'bg-blue-950/20');
+    });
+  });
+  ['dragleave', 'drop'].forEach((ev) => {
+    dropZone?.addEventListener(ev, (e) => {
+      e.preventDefault(); e.stopPropagation();
+      dropZone.classList.remove('border-blue-500', 'bg-blue-950/20');
+    });
+  });
+  dropZone?.addEventListener('drop', (e) => {
+    const file = e.dataTransfer?.files?.[0];
+    if (file) void handleStudentFile(file);
+  });
+
+  document.getElementById('studentsFileInput')?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (file) void handleStudentFile(file);
     e.target.value = '';
   });
 }

@@ -16,6 +16,7 @@ import {
   renderBellsPresetSelector,
   initBellsPreset,
 } from './bellsPresets.js';
+import { openScheduleOverrideDialog } from './scheduleOverrideDialog.js';
 
 
 
@@ -81,14 +82,21 @@ export function renderSchedule(onOpenJournal) {
 
   const activeDay = state.activeDay || 'all';
   const relative = activeDay === 'today' || activeDay === 'tomorrow';
-  const date = activeDay === 'tomorrow' ? shiftScheduleDate(today, 1) : today;
-  const day = relative ? scheduleWeekday(date) : Number(activeDay);
+  let date = activeDay === 'tomorrow' ? shiftScheduleDate(today, 1) : today;
+  let day = relative ? scheduleWeekday(date) : Number(activeDay);
+  const isSundayNextWeek = activeDay === 'today' && scheduleWeekday(today) === 7
+    && week.weekStart && week.weekStart > today && state.schedule.lessons.length > 0;
+  if (isSundayNextWeek) {
+    const firstScheduledDay = [...new Set(state.schedule.lessons.map((l) => Number(l.dayOfWeek)).filter((d) => d >= 1 && d <= 6))].sort((a, b) => a - b)[0] || 1;
+    day = firstScheduledDay;
+    date = shiftScheduleDate(week.weekStart, day - 1);
+  }
   const titleEl = document.getElementById('scheduleDayTitle');
   const countEl = document.getElementById('scheduleTotalLessons');
   if (titleEl) titleEl.textContent = activeDay === 'all' ? 'Вся неделя' : (DAY_NAMES[day] || 'День');
 
   const weekStart = week.weekStart || shiftScheduleDate(date, 1 - scheduleWeekday(date));
-  const selectedDate = relative || activeDay === 'all' ? date : shiftScheduleDate(weekStart, day - 1);
+  const selectedDate = (relative && !isSundayNextWeek) || activeDay === 'all' ? date : shiftScheduleDate(weekStart, day - 1);
   if (activeDay !== 'all' && !scheduleCoversDate(week, selectedDate)) {
     if (countEl) countEl.textContent = '';
     container.innerHTML = '<div class="empty-state"><div class="empty-title">Расписание на эту дату не опубликовано</div></div>';
@@ -220,27 +228,7 @@ export function renderSchedule(onOpenJournal) {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const key = btn.getAttribute('data-key');
-      const action = prompt('Управление заменой / отменой пары:\n1 — Отменить пару\n2 — Перенести в другой кабинет\n3 — Замена преподавателя\n0 — Сбросить замену');
-      if (action === '1') {
-        const reason = prompt('Причина или комментарий (необязательно):', 'по расписанию');
-        setLessonOverride(key, { type: 'cancelled', notes: reason });
-        renderSchedule(onOpenJournal);
-      } else if (action === '2') {
-        const room = prompt('Новый кабинет:', 'ауд. 230');
-        if (room) {
-          setLessonOverride(key, { type: 'moved', classroom: room });
-          renderSchedule(onOpenJournal);
-        }
-      } else if (action === '3') {
-        const teacher = prompt('ФИО преподавателя замены:');
-        if (teacher) {
-          setLessonOverride(key, { type: 'replaced', teacher });
-          renderSchedule(onOpenJournal);
-        }
-      } else if (action === '0') {
-        setLessonOverride(key, null);
-        renderSchedule(onOpenJournal);
-      }
+      openScheduleOverrideDialog(key, overrides[key], () => renderSchedule(onOpenJournal));
     });
   });
 
@@ -273,6 +261,8 @@ export function setupDayFilterButtons(onDayChanged) {
 }
 
 export function renderBells() {
+  initBellsPreset();
+  renderBellsPresetSelector('bellsTabPresetContainer', () => renderBells());
   const container = document.getElementById('bellsList');
   if (!container || !state.bells) return;
   container.innerHTML = '';

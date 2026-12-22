@@ -10,8 +10,14 @@ export function isRemoteScheduleCurrent(remoteUpdatedAt, publishedUpdatedAt) {
   return Number.isFinite(remoteTime) && remoteTime >= publishedTime;
 }
 
-export function loadPublishedScheduleMetadata() {
-  return publishedMetadata ||= safeFetchJson(`./data/schedule-source.json?v=${PWA_VERSION}`, 2000);
+export async function loadPublishedScheduleMetadata() {
+  if (!publishedMetadata) {
+    publishedMetadata = safeFetchJson(`./data/schedule-source.json?v=${PWA_VERSION}`, 2000).then((data) => {
+      if (!data) publishedMetadata = undefined;
+      return data;
+    });
+  }
+  return publishedMetadata;
 }
 
 export async function canUseRemoteSchedule(remoteUpdatedAt) {

@@ -35,7 +35,7 @@ async function loadView(file, state, document, stored = [], { now, remote, stati
     './journalSummaryView.js': { refreshOpenJournalSummary: noop },
     './journalStats.js': { renderJournalStats: noop },
     './journalDraft.js': { getJournalDraft: () => ({ entry: null }), resetJournalDraft: noop },
-    './formGuard.js': { markJournalClean: noop },
+    './formGuard.js': { markJournalClean: noop, isJournalDirty: () => false },
     './journalAttendance.js': { updateJournalStudents: noop },
     './scheduleCompletionView.js': { renderScheduleCompletion: noop },
     './journalView.js': { autoFillTopicForGroup: noop, loadEntryToForm: noop },
@@ -46,6 +46,7 @@ async function loadView(file, state, document, stored = [], { now, remote, stati
       renderBellsPresetSelector: noop,
       initBellsPreset: noop,
     },
+    './scheduleOverrideDialog.js': { openScheduleOverrideDialog: noop },
     './syncQueue.js': { enqueueJournalDeletion: noop, flushSyncQueue: noop },
     './syncStorage.js': { getSyncQueue: () => [], clearJournalTombstone: noop, getJournalTombstones: () => ({}), hasPendingJournalMutation: isPending, markJournalTombstone: noop },
     './supabaseSync.js': {

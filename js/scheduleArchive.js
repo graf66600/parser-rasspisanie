@@ -23,12 +23,23 @@ export function rememberScheduleWeek(schedule, append = false) {
   const id = [normalizeTeacher(schedule.teacher), schedule.weekStart].join('|');
   const archive = { ...readArchive(), ...memory };
   const current = archive[id];
-  if (current?.updatedAt && schedule.updatedAt && current.updatedAt > schedule.updatedAt) return;
+  const curTs = Date.parse(current?.updatedAt || '');
+  const nextTs = Date.parse(schedule.updatedAt || '');
+  if (Number.isFinite(curTs) && Number.isFinite(nextTs) && curTs > nextTs) return;
   const lessons = append && current
     ? [...new Map([...current.lessons, ...schedule.lessons].map(lesson => [lessonKey(lesson), lesson])).values()]
     : schedule.lessons;
   memory[id] = { ...schedule, lessons };
-  try { globalThis.localStorage?.setItem(key, JSON.stringify({ ...archive, [id]: memory[id] })); }
+  const nextArchive = { ...archive, [id]: memory[id] };
+  const cutoff = Date.parse(schedule.weekStart) - 400 * 24 * 60 * 60 * 1000;
+  for (const [k, item] of Object.entries(nextArchive)) {
+    const startMs = Date.parse(item?.weekStart || '');
+    if (k !== id && Number.isFinite(cutoff) && Number.isFinite(startMs) && startMs < cutoff) {
+      delete nextArchive[k];
+      delete memory[k];
+    }
+  }
+  try { globalThis.localStorage?.setItem(key, JSON.stringify(nextArchive)); }
   catch { /* The current session can still use the dated schedule. */ }
 }
 

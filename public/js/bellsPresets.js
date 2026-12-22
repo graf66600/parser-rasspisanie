@@ -39,6 +39,8 @@ export const BELLS_PRESETS = {
       { lessonNumber: 3, startTime: '11:10', endTime: '12:20' },
       { lessonNumber: 4, startTime: '12:40', endTime: '13:50' },
       { lessonNumber: 5, startTime: '14:00', endTime: '15:10' },
+      { lessonNumber: 6, startTime: '15:20', endTime: '16:30' },
+      { lessonNumber: 7, startTime: '16:40', endTime: '17:50' },
     ],
   },
 };

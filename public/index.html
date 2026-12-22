@@ -14,27 +14,27 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
-  <link rel="stylesheet" href="./css/tailwind-base.css?v=93">
-  <link rel="stylesheet" href="./css/tailwind-utilities.css?v=93">
-  <link rel="stylesheet" href="./styles.css?v=93">
-  <link rel="stylesheet" href="./css/base.css?v=93">
-  <link rel="stylesheet" href="./css/schedule.css?v=93">
-  <link rel="stylesheet" href="./css/scheduleCalendar.css?v=93">
-  <link rel="stylesheet" href="./css/notifications.css?v=93">
-  <link rel="stylesheet" href="./css/journal.css?v=93">
-  <link rel="stylesheet" href="./css/journalStats.css?v=93">
-  <link rel="stylesheet" href="./css/attendance.css?v=93">
-  <link rel="stylesheet" href="./css/history.css?v=93">
-  <link rel="stylesheet" href="./css/modals.css?v=93">
-  <link rel="stylesheet" href="./css/journalSummary.css?v=93">
-  <link rel="stylesheet" href="./css/kiosk.css?v=93">
-  <link rel="stylesheet" href="./css/kioskCards.css?v=93">
-  <link rel="stylesheet" href="./css/kioskSchedule.css?v=93">
-  <link rel="stylesheet" href="./css/ambientBackground.css?v=93">
-  <link rel="stylesheet" href="./css/journalWorkspace.css?v=93">
-  <link rel="stylesheet" href="./css/accounts.css?v=93">
-  <link rel="stylesheet" href="./css/scheduleDock.css?v=93">
-  <script defer src="./vendor/supabase.min.js?v=93"></script>
+  <link rel="stylesheet" href="./css/tailwind-base.css?v=94">
+  <link rel="stylesheet" href="./css/tailwind-utilities.css?v=94">
+  <link rel="stylesheet" href="./styles.css?v=94">
+  <link rel="stylesheet" href="./css/base.css?v=94">
+  <link rel="stylesheet" href="./css/schedule.css?v=94">
+  <link rel="stylesheet" href="./css/scheduleCalendar.css?v=94">
+  <link rel="stylesheet" href="./css/notifications.css?v=94">
+  <link rel="stylesheet" href="./css/journal.css?v=94">
+  <link rel="stylesheet" href="./css/journalStats.css?v=94">
+  <link rel="stylesheet" href="./css/attendance.css?v=94">
+  <link rel="stylesheet" href="./css/history.css?v=94">
+  <link rel="stylesheet" href="./css/modals.css?v=94">
+  <link rel="stylesheet" href="./css/journalSummary.css?v=94">
+  <link rel="stylesheet" href="./css/kiosk.css?v=94">
+  <link rel="stylesheet" href="./css/kioskCards.css?v=94">
+  <link rel="stylesheet" href="./css/kioskSchedule.css?v=94">
+  <link rel="stylesheet" href="./css/ambientBackground.css?v=94">
+  <link rel="stylesheet" href="./css/journalWorkspace.css?v=94">
+  <link rel="stylesheet" href="./css/accounts.css?v=94">
+  <link rel="stylesheet" href="./css/scheduleDock.css?v=94">
+  <script defer src="./vendor/supabase.min.js?v=94"></script>
 </head>
 <body class="bg-transparent text-slate-100 min-h-screen flex flex-col antialiased selection:bg-blue-600 selection:text-white">
 
@@ -318,7 +318,7 @@
 
         <!-- Добавление студента вручную -->
         <div class="flex gap-2">
-          <input type="text" id="newStudentNameInput" placeholder="ФИО студента (Иванов И.И.)..." class="form-input flex-1">
+          <input type="text" id="newStudentNameInput" maxlength="200" placeholder="ФИО студента (Иванов И.И.)..." class="form-input flex-1">
           <button id="addStudentBtn" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold whitespace-nowrap transition">+ Добавить</button>
         </div>
 
@@ -423,6 +423,7 @@
           <h2 class="text-base font-bold text-white">⏰ Расписание звонков</h2>
           <p class="text-xs text-slate-400 mt-1">Время начала и окончания учебных пар</p>
         </div>
+        <div id="bellsTabPresetContainer"></div>
         <div id="bellsList" class="space-y-2">
           <!-- Заполняется через JS -->
         </div>
@@ -494,6 +495,11 @@
         <div class="summary-modal-actions">
           <select id="summaryGroupSelect" class="form-input custom-select text-xs py-1 px-2.5" style="width: auto;">
             <!-- Опции групп через JS -->
+          </select>
+          <select id="summarySubgroupSelect" class="form-input custom-select text-xs py-1 px-2.5" style="width: auto;" aria-label="Подгруппа">
+            <option value="all">Вся группа</option>
+            <option value="1">1 п/г</option>
+            <option value="2">2 п/г</option>
           </select>
           <button type="button" id="printSummaryBtn" class="summary-btn summary-btn-print" title="Печать официальной ведомости или сохранение в PDF">
             <span>📄 Печать / PDF</span>
@@ -702,6 +708,6 @@
     </nav>
   </div>
 
-  <script type="module" src="./app.js?v=93"></script>
+  <script type="module" src="./app.js?v=94"></script>
 </body>
 </html>

@@ -7,6 +7,7 @@ import { escapeHtml } from './attendanceUtils.js';
 // ==========================================================================
 
 const safeGradeClass = (grade) => ['2', '3', '4', '5'].includes(String(grade)) ? String(grade) : '';
+let historyCardCounter = 0;
 
 export function formatShortName(fullName) {
   if (!fullName) return '';
@@ -39,7 +40,7 @@ export function createHistoryCardElement(entry, { onDelete, onEdit }) {
   });
 
   const totalStudents = attendKeys.length;
-  const cardId = `history_entry_${(entry.id || '').replace(/[^a-zA-Z0-9_]/g, '_')}`;
+  const cardId = `history_entry_${++historyCardCounter}`;
   const isLocked = state.canUseJournal === false || Boolean(state.isGuestMode);
 
   card.innerHTML = `

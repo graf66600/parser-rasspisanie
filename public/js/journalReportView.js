@@ -5,21 +5,23 @@ import { scheduledReportEntries } from './scheduleArchive.js';
 import { normalizeStudentName } from './attendanceUtils.js';
 import { getStudentSubgroup } from './studentSubgroups.js';
 
-export function reportForGroup(group) {
+export function reportForGroup(group, explicitSubgroup) {
   const formGroup = document.getElementById('journalGroupSelect')?.value;
-  const selected = normalizeGroup(formGroup) === normalizeGroup(group)
-    ? normalizeSubgroup(document.getElementById('journalSubgroupSelect')?.value) : '';
+  const selected = explicitSubgroup !== undefined
+    ? normalizeSubgroup(explicitSubgroup)
+    : (normalizeGroup(formGroup) === normalizeGroup(group)
+      ? normalizeSubgroup(document.getElementById('journalSubgroupSelect')?.value) : '');
   const subgroup = solePracticeSubgroup(state, group) || selected || null;
   const date = document.getElementById('journalDateInput')?.value || scheduleDate();
   return journalReport(state, group, subgroup, date);
 }
 
-export function summaryForGroup(group) {
-  const report = reportForGroup(group);
+export function summaryForGroup(group, explicitSubgroup) {
+  const report = reportForGroup(group, explicitSubgroup);
   const { entries, subgroup, date } = report;
   const planned = scheduledReportEntries(state, group, subgroup, date, entries);
   const columns = [...entries, ...planned]
-    .sort((a, b) => a.date.localeCompare(b.date) || Number(a.lessonNumber) - Number(b.lessonNumber));
+    .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || Number(a.lessonNumber) - Number(b.lessonNumber));
   return { report, columns, students: getGroupStudents(group, report) };
 }
 

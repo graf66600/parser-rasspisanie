@@ -17,7 +17,7 @@ import { getSyncQueue, getJournalTombstones, hasPendingJournalMutation, markJour
 import { mergeJournalLists } from './journalMerge.js';
 import { readLocalJournal, recoverQueuedJournal, ensureJournalRecovery, getJournalBaseline, rememberJournalBaseline, archiveJournalConflicts } from './journalRecovery.js';
 import { getJournalDraft, resetJournalDraft } from './journalDraft.js';
-import { markJournalClean } from './formGuard.js';
+import { isJournalDirty, markJournalClean } from './formGuard.js';
 import { updateJournalStudents } from './journalAttendance.js';
 
 export function deleteJournalEntry(id) {
@@ -114,8 +114,8 @@ export async function loadJournalHistory() {
       rememberJournalBaseline((cloudEntries || []).filter(entry => !blocked.has(entry.id) && !pending.has(entry.id)));
       writeAccountValue('pwa_journal', JSON.stringify(merged));
       state.journalEntries = merged;
-      renderJournalHistory();
       if (typeof window !== 'undefined') window.dispatchEvent(new Event('pwa_journal_updated'));
+      else renderJournalHistory();
     }
   } catch (err) {
     console.warn('Ошибка загрузки журнала:', err);
@@ -142,7 +142,9 @@ export function renderJournalHistory() {
   }
 
   const sortedAll = [...teacherEntries].sort((a, b) => {
-    if (a.date !== b.date) return a.date.localeCompare(b.date);
+    const ad = String(a.date || '');
+    const bd = String(b.date || '');
+    if (ad !== bd) return ad.localeCompare(bd);
     return Number(a.lessonNumber) - Number(b.lessonNumber);
   });
 
@@ -163,7 +165,13 @@ export function renderJournalHistory() {
     container.appendChild(label);
   }
   entriesWithCourseNum.slice(-15).reverse().forEach((entry) => {
-    const card = createHistoryCardElement(entry, { onDelete: deleteJournalEntry, onEdit: loadEntryToForm });
+    const card = createHistoryCardElement(entry, {
+      onDelete: deleteJournalEntry,
+      onEdit: (target) => {
+        if (isJournalDirty() && !confirm('⚠️ Есть несохранённые изменения в журнале.\nОткрыть другую запись без сохранения?')) return;
+        loadEntryToForm(target);
+      },
+    });
     container.appendChild(card);
   });
 }

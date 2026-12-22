@@ -50,6 +50,7 @@ export function renderJournalStats(group) {
   ].filter(Boolean));
   const stats = statsFromReport(group, report);
   const scope = subgroup ? `${subgroup} п/г` : 'Вся группа';
+  const examNote = counts.exam ? ` · Экзаменов: ${counts.exam}` : '';
   const other = counts.other ? ` · Другие записи: ${counts.other}` : '';
   const details = [];
   if (!subgroup && subgroups.size) {
@@ -72,7 +73,7 @@ export function renderJournalStats(group) {
         </div>
       </div>
     </div>
-    <div class="stats-sub-title">Записей: ${entries.length} · Лекций: ${counts.theory} · Практик: ${counts.practice}${other}</div>
+    <div class="stats-sub-title">Записей: ${entries.length} · Лекций: ${counts.theory} · Практик: ${counts.practice}${examNote}${other}</div>
     ${renderStatsContent(stats)}
     ${breakdown}
   </div>`;

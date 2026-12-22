@@ -52,11 +52,21 @@ export function lessonType(entry, program, teacher = entry.teacher) {
   return entry.type || null;
 }
 
-export function scopedEntries(state, group, subject) {
+const academicYear = (date) => {
+  const s = String(date || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  const year = Number(s.slice(0, 4));
+  const month = Number(s.slice(5, 7));
+  return month >= 9 ? year : year - 1;
+};
+
+export function scopedEntries(state, group, subject, date) {
   const teacher = normalizeTeacher(state.currentTeacher || state.schedule?.teacher);
   const program = findProgram(state.curriculumPrograms, group);
+  const targetYear = date ? academicYear(date) : null;
   return (state.journalEntries || []).filter(e => normalizeGroup(e.group) === normalizeGroup(group)
     && matchesJournalTeacher(e, teacher)
+    && (targetYear === null || academicYear(e.date) === targetYear)
     && (!subject || !e.subject || isPlaceholderSubject(e.subject)
       || normalizeSubject(e.subject) === normalizeSubject(subject)
       || (programMatchesSubject(program, subject) && programMatchesSubject(program, e.subject))));
@@ -65,7 +75,7 @@ export function scopedEntries(state, group, subject) {
 export function matchesJournalTeacher(entry, teacher) {
   const selected = normalizeTeacher(teacher);
   const recorded = normalizeTeacher(entry.teacher);
-  if (!selected) return false;
+  if (!selected) return true;
   return recorded ? recorded === selected : selected.split(/\s+/)[0] === 'трипольский';
 }
 
@@ -97,32 +107,31 @@ export function journalReport(state, group, subgroup, date = new Date().toLocale
   const semester = semesterForDate(date);
   const year = date.slice(0, 4);
   const [from, to] = semester === 1 ? ['09-01', '12-31'] : ['01-01', '08-31'];
-  const scheduledSubject = state.schedule?.lessons?.find(l => normalizeGroup(l.group) === normalizeGroup(group))?.subject;
-  const fallbackSubject = state.schedule?.subject
-    || state.schedule?.lessons?.find(l => l.subject && !isPlaceholderSubject(l.subject))?.subject;
-  const subject = (!isPlaceholderSubject(scheduledSubject) && scheduledSubject)
-    || (!isPlaceholderSubject(fallbackSubject) && fallbackSubject) || '';
   const candidate = findProgram(state.curriculumPrograms, group);
+  const scheduledSubject = state.schedule?.lessons?.find(l => normalizeGroup(l.group) === normalizeGroup(group))?.subject;
+  const rootSubject = state.schedule?.subject && !isPlaceholderSubject(state.schedule.subject) ? state.schedule.subject : '';
+  const subject = (!isPlaceholderSubject(scheduledSubject) && scheduledSubject)
+    || candidate?.title || rootSubject || '';
   const program = !subject || programMatchesSubject(candidate, subject) ? candidate : null;
   if (subgroup === '') subgroup = solePracticeSubgroup(state, group);
   const entries = uniqueEntries(withPracticeSubgroup(state, journalGroupEntries(state, group))).filter(entry => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(entry.date || ''))) return false;
     if (entry.date < year + '-' + from || entry.date > year + '-' + to) return false;
     const entrySubject = !isPlaceholderSubject(entry.subject) ? entry.subject : '';
     if (subject && entrySubject && normalizeSubject(entrySubject) !== normalizeSubject(subject)
       && !(program && programMatchesSubject(program, entrySubject))) return false;
-    // uniqueEntries returns display copies. Keep the original journal and marks intact.
     entry.type = lessonType(entry, program, state.currentTeacher);
     const recorded = normalizeSubgroup(entry.subgroup);
     return subgroup === null || recorded === subgroup || (!recorded && entry.type === 'theory');
   });
-  return { entries, program, semester, date, subgroup, counts: countJournalTypes(entries, program) };
+  return { entries, program, semester, date, subgroup, counts: countJournalTypes(entries, program, state.currentTeacher) };
 }
 
-export function countJournalTypes(entries, program) {
-  const counts = { theory: 0, practice: 0, other: 0 };
+export function countJournalTypes(entries, program, teacher) {
+  const counts = { theory: 0, practice: 0, exam: 0, other: 0 };
   for (const entry of entries) {
-    const type = lessonType(entry, program);
-    if (type === 'theory' || type === 'practice') counts[type]++;
+    const type = lessonType(entry, program, teacher);
+    if (type === 'theory' || type === 'practice' || type === 'exam') counts[type]++;
     else counts.other++;
   }
   return counts;
@@ -150,9 +159,12 @@ export function confirmedCheckpoint(teacher, group, subgroup, type, subject) {
 }
 
 export function scheduleOnDate(state, date) {
-  const schedule = state.schedule;
+  const covers = s => Boolean(s?.weekStart && date >= s.weekStart && date <= (s.weekEnd || s.weekStart));
+  const schedule = covers(state.schedule)
+    ? state.schedule
+    : (Array.isArray(state.archivedWeeks) ? state.archivedWeeks.find(covers) : null);
   // A timetable is valid only for its actual week, never for an arbitrary date.
-  if (!schedule?.weekStart || date < schedule.weekStart || date > (schedule.weekEnd || schedule.weekStart)) return [];
+  if (!schedule) return [];
   const day = new Date(`${date}T12:00:00`).getDay() || 7;
   return (schedule.lessons || []).filter(l => {
     if (Number(l.dayOfWeek) !== day) return false;
@@ -178,18 +190,18 @@ export function recommendLesson(state, group, bell, date, context = {}) {
   if (!teacher || !programMatchesSubject(program, subject)) return null;
   const subgroup = effectiveSubgroup(state, { group, subgroup: context.subgroup ?? current?.subgroup });
   if (normalizeTeacher(teacher).split(/\s+/)[0] === 'трипольский' && normalizeGroup(group) === '11фм' && subgroup !== '2') return null;
-  const entries = uniqueEntries(withPracticeSubgroup(state, scopedEntries({ ...state, currentTeacher: teacher }, group, subject)));
+  const entries = uniqueEntries(withPracticeSubgroup(state, scopedEntries({ ...state, currentTeacher: teacher }, group, subject, date)));
   const existing = entries.find(e => e.date === date && Number(e.lessonNumber) === Number(bell)
     && normalizeSubgroup(e.subgroup) === subgroup);
   if (existing?.topic) return { text: existing.topic, number: existing.courseLessonNumber || null,
-    type: lessonType(existing, program), homework: existing.notes || '', subject, subgroup };
+    type: lessonType(existing, program, teacher), homework: existing.notes || '', subject, subgroup };
   if (!current) return null;
   const types = [...new Set(program.lessons.map(l => l.type))];
   const load = teacherLoad(teacher, group, semesterForDate(date));
   const type = context.type || current?.type || (load?.theoryHours === 0 ? 'practice' : subgroup ? 'practice' : load?.theoryHours > 0 ? 'theory' : types.length === 1 ? types[0] : null);
   // No date-based guesses about when lectures end and practices begin.
   if (!type) return null;
-  const stream = entries.filter(e => lessonType(e, program) === type
+  const stream = entries.filter(e => lessonType(e, program, teacher) === type
     && normalizeSubgroup(e.subgroup) === subgroup);
   const target = position({ date, lessonNumber: bell });
   const checkpoint = confirmedCheckpoint(teacher, group, subgroup, type, subject);

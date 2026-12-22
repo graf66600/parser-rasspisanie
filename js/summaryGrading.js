@@ -9,11 +9,14 @@ export const EXAM_WEIGHT = 0.5;
 const EPS = 1e-9;
 
 const ATTESTATION_TOPIC_RE = /(?:итогов[а-яё]*\s+аттестац|дифференцирован[а-яё]*\s+зач[её]т|диф\.?\s*зач[её]т|экзамен|зач[её]т\s+за\s+\d+\s*семестр)/i;
+const ATTESTATION_PREP_RE = /(?:подготовк[а-яё]*|консультаци[а-яё]*)\s+(?:к|перед)\s+(?:итогов|диф|экзамен|зач[её]т)/i;
 
 export function isAttestationEntry(entry, program = null) {
   if (!entry) return false;
   if (lessonType(entry, program) === 'exam') return true;
-  return ATTESTATION_TOPIC_RE.test(String(entry.topic || ''));
+  const topic = String(entry.topic || '');
+  if (ATTESTATION_PREP_RE.test(topic)) return false;
+  return ATTESTATION_TOPIC_RE.test(topic);
 }
 
 export function roundFinalGrade(rawScore) {
@@ -52,16 +55,19 @@ export function calculateStudentStats(student, entries, program = null) {
     const att = studentAttendance(entry, student);
     if (!att) return;
 
-    conductedCount++;
     if (att._alternatives?.status) {
-      // Conflicting duplicate status is displayed explicitly, not counted as certain.
-    } else if (att.status === 'absent') absentCount++;
-    else if (att.status === 'excused') excusedCount++;
-    else presentCount++;
+      // Conflicting duplicate status is excluded from conductedCount to avoid skewing % / н/а.
+    } else {
+      conductedCount++;
+      if (att.status === 'absent') absentCount++;
+      else if (att.status === 'excused') excusedCount++;
+      else presentCount++;
+    }
 
     if (!att._alternatives?.grade && att.grade !== '' && att.grade !== null && att.grade !== undefined) {
-      const num = Number(att.grade);
-      if (Number.isFinite(num)) {
+      const rawGrade = String(att.grade).trim();
+      const num = Number(rawGrade);
+      if (rawGrade !== '' && Number.isFinite(num) && num >= 2 && num <= 5) {
         grades.push(num);
         if (isAttestationEntry(entry, program)) examGrades.push(num);
         else currentGrades.push(num);

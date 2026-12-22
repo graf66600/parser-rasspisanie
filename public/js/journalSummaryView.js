@@ -1,5 +1,5 @@
 // ==========================================================================
-// JOURNAL SUMMARY VIEW: GROUP STATS, SEMESTER GRADES & EXPORT (PDF/EXCEL)
+// JOURNAL SUMMARY VIEW: GROUP STATS, SEMESTER GRADES & PRINT
 // ==========================================================================
 import { state } from './state.js';
 import { formatScheduleDate } from './scheduleDates.js';
@@ -11,36 +11,50 @@ import {
   calculateGroupSummaryStats,
   getFinalGradeClass,
   isAttestationEntry,
+  roundFinalGrade,
 } from './summaryGrading.js';
+import { exportSummaryToCsv } from './journalSummaryExport.js';
 
-export { calculateStudentStats };
+export { calculateStudentStats, exportSummaryToCsv };
 
 const shortTypes = { theory: 'Л', practice: 'П', exam: 'Экз.' };
 
-function buildFinalTitle(stats) {
+export function buildFinalTitle(stats) {
   if (stats.isNotAttested) {
     const scoreNote = stats.avgGrade ? ` Расчётный балл: ${stats.avgGrade}.` : '';
     return `Не аттестован: пропущено ${stats.totalAbsences} из ${stats.conductedCount} пар (${stats.absencePercent}%, >50%).${scoreNote}`;
   }
   if (stats.finalGrade === null) return 'Нет оценок';
-  if (stats.currentAvg && stats.examAvg) {
-    return `Итоговая оценка: ${stats.finalGrade} (тек. ${stats.currentAvg} × 50% + атт. ${stats.examAvg} × 50% = ${stats.avgGrade})`;
+  let diffNote = '';
+  if (stats.weightedAvgRaw !== null && stats.avgGrade !== null) {
+    const displayGrade = roundFinalGrade(Number(stats.avgGrade));
+    if (displayGrade !== stats.finalGrade) {
+      diffNote = ` (точный балл ${stats.weightedAvgRaw.toFixed(3)} до округления до ${stats.avgGrade})`;
+    }
   }
-  return `Итоговая оценка: ${stats.finalGrade} (балл: ${stats.avgGrade})`;
+  if (stats.currentAvg && stats.examAvg) {
+    return `Итоговая оценка: ${stats.finalGrade} (тек. ${stats.currentAvg} × 50% + атт. ${stats.examAvg} × 50% = ${stats.avgGrade})${diffNote}`;
+  }
+  return `Итоговая оценка: ${stats.finalGrade} (балл: ${stats.avgGrade})${diffNote}`;
 }
 
-export function renderSummaryTable(group) {
+export function renderSummaryTable(group, explicitSubgroup) {
   const container = document.getElementById('summaryTableContainer');
   if (!container) return;
 
-  const { report, columns: entries, students } = summaryForGroup(group);
+  const subSelectVal = explicitSubgroup !== undefined
+    ? explicitSubgroup
+    : document.getElementById('summarySubgroupSelect')?.value;
+  const resolvedSubArg = subSelectVal !== undefined ? subSelectVal : undefined;
+  const { report, columns: entries, students } = summaryForGroup(group, resolvedSubArg);
   const { program } = report;
 
   const subEl = document.querySelector?.('.summary-header-sub');
   if (subEl) {
     const scheduledSubj = state.schedule?.lessons?.find(l => normalizeGroup(l.group) === normalizeGroup(group))?.subject;
     const scope = report.subgroup ? `${report.subgroup} п/г` : 'Вся группа';
-    subEl.textContent = `${state.currentTeacher || 'Все преподаватели'} • ${program?.title || scheduledSubj || state.schedule?.subject || 'Учебная дисциплина'} • ${scope} • ${report.semester} семестр`;
+    const subjTitle = program?.title || scheduledSubj || state.schedule?.subject || 'Учебная дисциплина';
+    subEl.textContent = `${state.currentTeacher || 'Все преподаватели'} • ${subjTitle} • ${scope} • ${report.semester} семестр`;
   }
 
   if (entries.length === 0) {
@@ -69,13 +83,9 @@ export function renderSummaryTable(group) {
       return `<td class="cell-mark ${cls}" title="${escapeHtml(student)}: ${escapeHtml(att.comment || attendanceText(att))}">${escapeHtml(attendanceText(att))}${conflicts ? '<small>разные записи</small>' : ''}</td>`;
     }).join('');
 
-    const absTotalText = stats.totalAbsences > 0
-      ? `${stats.totalAbsences} (${stats.absencePercent}%)`
-      : '0';
+    const absTotalText = stats.totalAbsences > 0 ? `${stats.totalAbsences} (${stats.absencePercent}%)` : '0';
     const absTotalTitle = `${stats.totalAbsences} пар (${stats.totalAbsences * 2} ак. ч.) из ${stats.conductedCount} проведённых (${stats.absencePercent}%)${stats.isNotAttested ? ' — превышен порог 50% (н/а)' : ''}`;
-    const examCell = hasAttestation
-      ? `<td class="cell-exam-grade">${stats.examGrades.join(', ') || '—'}</td>`
-      : '';
+    const examCell = hasAttestation ? `<td class="cell-exam-grade">${stats.examGrades.join(', ') || '—'}</td>` : '';
     const avgTitle = stats.currentAvg && stats.examAvg
       ? `Текущий: ${stats.currentAvg} (50%) + Аттестация: ${stats.examAvg} (50%) = ${stats.avgGrade}`
       : stats.avgGrade ? `Средний балл: ${stats.avgGrade}` : 'Нет оценок';
@@ -95,8 +105,7 @@ export function renderSummaryTable(group) {
         ${examCell}
         <td class="cell-score-avg" title="${escapeHtml(avgTitle)}">${stats.avgGrade || '—'}</td>
         <td class="cell-avg">${finalBadge}</td>
-      </tr>
-    `;
+      </tr>`;
   }).join('');
 
   const { counts } = report;
@@ -115,18 +124,19 @@ export function renderSummaryTable(group) {
     </th>`;
   }).join('');
 
+  // Подсчёт отсутствующих только по отображаемым студентам текущей выборки
   const footAbsents = entries.map((e) => {
     let abs = 0;
-    Object.values(e.attendance || {}).forEach((a) => {
-      if (!a._alternatives?.status && (a.status === 'absent' || a.status === 'excused')) abs++;
+    students.forEach((student) => {
+      const a = studentAttendance(e, student);
+      if (a && !a._alternatives?.status && (a.status === 'absent' || a.status === 'excused')) abs++;
     });
     return `<td class="cell-foot-abs">${e.scheduleOnly ? '—' : abs}</td>`;
   }).join('');
 
   const summaryColsCount = hasAttestation ? 7 : 6;
   const examHeader = hasAttestation
-    ? `<th class="header-stat" title="Оценка за экзамен / дифференцированный зачёт (вес 50%)">Атт.</th>`
-    : '';
+    ? `<th class="header-stat" title="Оценка за экзамен / дифференцированный зачёт (вес 50%)">Атт.</th>` : '';
 
   container.innerHTML = `
     <div class="summary-meta-bar">
@@ -134,6 +144,7 @@ export function renderSummaryTable(group) {
       ${scheduledCount ? `<div class="meta-item"><span>По расписанию без отметок:</span> <b>${scheduledCount}</b></div>` : ''}
       <div class="meta-item"><span>Лекций:</span> <b>${counts.theory}</b></div>
       <div class="meta-item"><span>Практик:</span> <b>${counts.practice}</b></div>
+      ${counts.exam ? `<div class="meta-item"><span>Экзаменов:</span> <b>${counts.exam}</b></div>` : ''}
       ${counts.other ? `<div class="meta-item"><span>Другие записи:</span> <b>${counts.other}</b></div>` : ''}
       <div class="meta-item"><span>Студентов:</span> <b>${students.length}</b></div>
       <div class="meta-item"><span>Всего пропусков:</span> <b>${groupSummary.totalAbsences} пар</b></div>
@@ -161,9 +172,7 @@ export function renderSummaryTable(group) {
             <th class="header-avg" title="Итоговая семестровая оценка (4.60 / 3.60 / 2.60, н/а при >50% пропусков)">Итог</th>
           </tr>
         </thead>
-        <tbody>
-          ${rowsHtml}
-        </tbody>
+        <tbody>${rowsHtml}</tbody>
         <tfoot>
           <tr>
             <td colspan="2" class="foot-title">Итого отсутствовало:</td>
@@ -172,25 +181,19 @@ export function renderSummaryTable(group) {
           </tr>
         </tfoot>
       </table>
-    </div>
-  `;
+    </div>`;
 }
 
 export function openJournalSummary(group) {
   const modal = document.getElementById('journalSummaryModal');
   if (!modal) return;
-
-  const currentTeacher = state.currentTeacher || 'Все преподаватели';
+  const currentTeacher = state.currentTeacher || '';
   const sel = document.getElementById('summaryGroupSelect');
   if (sel) {
     const groups = new Set();
-    if (state.schedule?.lessons) {
-      state.schedule.lessons.forEach((l) => {
-        if (l.group && l.group !== '—') groups.add(l.group);
-      });
-    }
+    (state.schedule?.lessons || []).forEach((l) => { if (l.group && l.group !== '—') groups.add(l.group); });
     (state.journalEntries || []).forEach((e) => {
-      if (matchesJournalTeacher(e, currentTeacher) && e.group) groups.add(e.group);
+      if ((!currentTeacher || matchesJournalTeacher(e, currentTeacher)) && e.group) groups.add(e.group);
     });
     Object.keys(state.studentsByGroup || {}).forEach((g) => groups.add(g));
     sel.innerHTML = '';
@@ -199,101 +202,37 @@ export function openJournalSummary(group) {
       const opt = document.createElement('option');
       opt.value = g;
       opt.textContent = `Группа ${g}`;
-      if (g === group) opt.selected = true;
       sel.appendChild(opt);
     });
     const selectedGroup = unique.get(normalizeGroup(group));
     if (selectedGroup) sel.value = selectedGroup;
   }
+  const subSel = document.getElementById('summarySubgroupSelect');
+  const formSub = document.getElementById('journalSubgroupSelect')?.value || 'all';
+  if (subSel) subSel.value = formSub;
 
-  const currentGroup = sel?.value || group || '51ф';
-  renderSummaryTable(currentGroup);
+  renderSummaryTable(sel?.value || group || '51ф', subSel?.value);
   modal.classList.remove('hidden');
 }
 
 export function refreshOpenJournalSummary() {
   const modal = document.getElementById('journalSummaryModal');
   const group = document.getElementById('summaryGroupSelect')?.value;
-  if (modal && !modal.classList.contains('hidden') && group) renderSummaryTable(group);
+  const sub = document.getElementById('summarySubgroupSelect')?.value;
+  if (modal && !modal.classList.contains('hidden') && group) renderSummaryTable(group, sub);
 }
 
-export function closeJournalSummary() {
-  document.getElementById('journalSummaryModal')?.classList.add('hidden');
-}
-
-export function printSummarySheet() {
-  window.print();
-}
-
-export function exportSummaryToCsv(group) {
-  const { report, columns: entries, students } = summaryForGroup(group);
-  const { program } = report;
-  if (entries.length === 0 || students.length === 0) {
-    alert('Нет данных для выгрузки');
-    return;
-  }
-
-  const header = ['№', 'ФИО Студента'];
-  entries.forEach((e, idx) => {
-    header.push(`${e.date ? formatScheduleDate(e.date) : `Урок_${idx + 1}`} (${shortTypes[lessonType(e, program)] || '—'}${e.scheduleOnly ? ', план' : ''})`);
-  });
-  header.push(
-    'Пропусков Н (пар)',
-    'Уважительных У (пар)',
-    'Всего пропусков (пар)',
-    'Пропуски (%)',
-    'Текущие оценки',
-    'Аттестация (50%)',
-    'Расчётный балл',
-    'Итоговая оценка'
-  );
-
-  const csvRows = [header.join(';')];
-
-  students.forEach((student, idx) => {
-    const stats = calculateStudentStats(student, entries, program);
-    const row = [idx + 1, `"${student.replace(/"/g, '""')}"`];
-
-    entries.forEach((e) => {
-      const att = studentAttendance(e, student);
-      if (!att) row.push('');
-      else row.push(attendanceText(att));
-    });
-
-    row.push(
-      stats.absentCount,
-      stats.excusedCount,
-      stats.totalAbsences,
-      `${stats.absencePercent}%`,
-      `"${stats.currentGrades.join(', ')}"`,
-      `"${stats.examGrades.join(', ')}"`,
-      stats.avgGrade || '',
-      stats.finalGrade !== null ? stats.finalGrade : ''
-    );
-    csvRows.push(row.join(';'));
-  });
-
-  const csvContent = '\uFEFF' + csvRows.join('\r\n');
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  const dateStr = new Date().toISOString().split('T')[0];
-  link.setAttribute('href', url);
-  link.setAttribute('download', `Vedomost_${group}_${dateStr}.csv`);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-}
+export const closeJournalSummary = () => document.getElementById('journalSummaryModal')?.classList.add('hidden');
+export const printSummarySheet = () => window.print();
 
 export function setupSummaryListeners() {
-  document.getElementById('summaryGroupSelect')?.addEventListener('change', (e) => {
-    renderSummaryTable(e.target.value);
-  });
+  const groupSel = document.getElementById('summaryGroupSelect');
+  const subSel = document.getElementById('summarySubgroupSelect');
+  groupSel?.addEventListener('change', () => renderSummaryTable(groupSel.value, subSel?.value));
+  subSel?.addEventListener('change', () => renderSummaryTable(groupSel?.value || '51ф', subSel.value));
   document.getElementById('closeSummaryModalBtn')?.addEventListener('click', closeJournalSummary);
   document.getElementById('printSummaryBtn')?.addEventListener('click', printSummarySheet);
   document.getElementById('exportCsvSummaryBtn')?.addEventListener('click', () => {
-    const g = document.getElementById('summaryGroupSelect')?.value || 'group';
-    exportSummaryToCsv(g);
+    exportSummaryToCsv(groupSel?.value || 'group', subSel?.value);
   });
 }

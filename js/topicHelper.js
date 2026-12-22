@@ -1,6 +1,7 @@
 import { teacherLoad, semesterForDate } from './teachingLoad.js';
 import { state, formatLocalDate } from './state.js';
 import { recommendLesson, findProgram } from './lessonProgress.js';
+import { savedTeacherWeeks } from './scheduleArchive.js';
 import { escapeHtml } from './attendanceUtils.js';
 
 export function findProgramForGroup(group) {
@@ -10,7 +11,8 @@ export function findProgramForGroup(group) {
 export function getRecommendedLesson(group, bellLessonNum, date, context = {}) {
   let scheduleOverrides = {};
   try { scheduleOverrides = JSON.parse(localStorage.getItem('pwa_schedule_overrides') || '{}'); } catch {}
-  return recommendLesson({ ...state, scheduleOverrides }, group, bellLessonNum, date || formatLocalDate(), context);
+  const archivedWeeks = savedTeacherWeeks(context.teacher || state.currentTeacher);
+  return recommendLesson({ ...state, scheduleOverrides, archivedWeeks }, group, bellLessonNum, date || formatLocalDate(), context);
 }
 
 function suggestedLessons(group) {
@@ -19,32 +21,11 @@ function suggestedLessons(group) {
   const load = teacherLoad(state.currentTeacher, group, semesterForDate(date));
   const counters = {};
   return (prog?.lessons || []).map(l => ({ ...l, number: (counters[l.type] = (counters[l.type] || 0) + 1) }))
-    .filter(l => !load || (l.type === 'theory' ? load.theoryHours > 0 : l.type === 'practice' && load.practiceHours > 0));
+    .filter(l => l.type === 'exam' || !load || (l.type === 'theory' ? load.theoryHours > 0 : l.type === 'practice' && load.practiceHours > 0));
 }
 
-export function updateTopicDatalist(group) {
-  let datalist = document.getElementById('topicsDatalist');
-  if (!datalist) {
-    datalist = document.createElement('datalist');
-    datalist.id = 'topicsDatalist';
-    document.body.appendChild(datalist);
-  }
-
-  const topicInput = document.getElementById('journalTopicInput');
-  if (topicInput && !topicInput.getAttribute('list')) {
-    topicInput.setAttribute('list', 'topicsDatalist');
-  }
-
-  datalist.innerHTML = '';
-  const prog = findProgramForGroup(group);
-  if (!prog || !prog.lessons) return;
-
-  suggestedLessons(group).forEach((l, idx) => {
-    const opt = document.createElement('option');
-    opt.value = l.text || l.topic;
-    opt.label = `#${l.number || idx + 1} (${l.type === 'theory' ? 'Лекция' : 'Практика'})`;
-    datalist.appendChild(opt);
-  });
+export function updateTopicDatalist() {
+  // <datalist> is not supported by <textarea>; kept as a no-op for compatibility.
 }
 
 export function renderTopicSuggestions(group, onSelect) {
@@ -73,8 +54,9 @@ export function renderTopicSuggestions(group, onSelect) {
     chip.className = 'topic-chip-btn';
     const num = lesson.number || idx + 1;
     const isTheory = lesson.type === 'theory';
+    const isExam = lesson.type === 'exam';
     chip.innerHTML = `
-      <span class="topic-chip-num ${isTheory ? 'chip-theory' : 'chip-practice'}">#${num}</span>
+      <span class="topic-chip-num ${isTheory ? 'chip-theory' : isExam ? 'chip-exam' : 'chip-practice'}">#${num}</span>
       <span class="topic-chip-text">${escapeHtml(lesson.text || lesson.topic)}</span>
     `;
     chip.addEventListener('click', () => {

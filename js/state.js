@@ -1,16 +1,11 @@
 // ==========================================================================
-// STATE MANAGEMENT & DATA LOADERS
+// STATE MANAGEMENT & CORE UI HELPERS
 // ==========================================================================
 import { PWA_VERSION, isStaticHost, safeFetchJson, clearPwaCacheAndReload, compareGroupNames } from './cacheHelper.js';
 import { scheduleDate, scheduleWeek, scheduleWeekday, scheduleCoversDate } from './scheduleDates.js';
-import { rememberScheduleWeek } from './scheduleArchive.js';
-import { loadPublishedScheduleMetadata } from './scheduleFreshness.js';
-import { fetchRemoteStudents, fetchRemoteScheduleData } from './supabaseSync.js';
-import { getSyncQueue } from './syncStorage.js';
 import { matchesJournalTeacher, normalizeGroup, uniqueGroupNames } from './lessonProgress.js';
-import { accountCanSync, accountStorageVersion, writeAccountValue } from './accountStorage.js';
-import { getSessionHeaders } from './supabaseClient.js';
 export { PWA_VERSION, isStaticHost, safeFetchJson, clearPwaCacheAndReload, compareGroupNames };
+export { loadTeachers, loadSchedule, loadStudents, loadCurriculum } from './stateLoaders.js';
 
 export const DAY_NAMES = {
   1: 'Понедельник', 2: 'Вторник', 3: 'Среда', 4: 'Четверг',
@@ -53,9 +48,7 @@ export function updateHeaderStatus() {
   if (!statusEl) return;
 
   const titleEl = document.getElementById('headerTeacherTitle');
-  if (titleEl) {
-    titleEl.textContent = state.currentTeacher || 'Расписание';
-  }
+  if (titleEl) titleEl.textContent = state.currentTeacher || 'Расписание';
 
   const badgeEl = document.getElementById('headerSubjectBadge');
   if (badgeEl) {
@@ -66,7 +59,6 @@ export function updateHeaderStatus() {
     statusEl.textContent = 'Выберите преподавателя в списке';
     return;
   }
-
   if (!state.schedule?.lessons) {
     statusEl.textContent = 'Расписание загружается...';
     return;
@@ -80,7 +72,6 @@ export function updateHeaderStatus() {
   const day = scheduleWeekday(today);
   const todayLessons = state.schedule.lessons.filter((l) => Number(l.dayOfWeek) === day);
   const tName = state.currentTeacher;
-
   statusEl.textContent = todayLessons.length === 0
     ? `Пар нет (${tName}) • ${DAY_NAMES[day] || ''}`
     : `Сегодня ${todayLessons.length} пар(ы) (${tName}) • ${DAY_NAMES[day] || ''}`;
@@ -88,19 +79,13 @@ export function updateHeaderStatus() {
 
 export function updateTeacherDisplay() {
   const titleEl = document.getElementById('headerTeacherTitle');
-  if (titleEl) {
-    titleEl.textContent = state.currentTeacher || 'Расписание';
-  }
+  if (titleEl) titleEl.textContent = state.currentTeacher || 'Расписание';
 
   const subtitle = document.getElementById('selectedTeacherSubtitle');
-  if (subtitle) {
-    subtitle.textContent = state.schedule?.subject || 'Занятия';
-  }
+  if (subtitle) subtitle.textContent = state.schedule?.subject || 'Занятия';
 
   const select = document.getElementById('teacherSelect');
-  if (select && select.value !== state.currentTeacher) {
-    select.value = state.currentTeacher;
-  }
+  if (select && select.value !== state.currentTeacher) select.value = state.currentTeacher;
 }
 
 export function populateGroupSelects(onGroupChange) {
@@ -110,12 +95,7 @@ export function populateGroupSelects(onGroupChange) {
     ...(state.journalEntries || []).filter(entry => matchesJournalTeacher(entry, state.currentTeacher)).map(entry => entry.group),
   ]);
 
-  const selects = [
-    document.getElementById('journalGroupSelect'),
-    document.getElementById('manageGroupSelect'),
-  ];
-
-  selects.forEach((sel) => {
+  [document.getElementById('journalGroupSelect'), document.getElementById('manageGroupSelect')].forEach((sel) => {
     if (!sel) return;
     const currentVal = sel.value;
     sel.innerHTML = '';
@@ -126,14 +106,10 @@ export function populateGroupSelects(onGroupChange) {
       sel.appendChild(opt);
     });
     const selected = groups.get(normalizeGroup(currentVal));
-    if (selected) {
-      sel.value = selected;
-    }
+    if (selected) sel.value = selected;
   });
 
-  if (typeof onGroupChange === 'function') {
-    onGroupChange();
-  }
+  if (typeof onGroupChange === 'function') onGroupChange();
 }
 
 export function formatLocalDate(date = new Date()) {
@@ -146,20 +122,19 @@ export function formatLocalDate(date = new Date()) {
 
 export function initLocalState() {
   try {
-    const ver = localStorage.getItem('pwa_version');
-    if (ver !== PWA_VERSION) {
+    if (localStorage.getItem('pwa_version') !== PWA_VERSION) {
       localStorage.removeItem('pwa_custom_schedule');
       localStorage.removeItem('pwa_teachers_list');
       localStorage.removeItem('pwa_kiosk_schedules_all');
       localStorage.removeItem('pwa_kiosk_groups_cache');
       localStorage.setItem('pwa_version', PWA_VERSION);
     }
-  } catch (e) {}
+  } catch {}
 
   try {
     const savedT = localStorage.getItem('pwa_current_teacher');
     if (savedT) state.currentTeacher = savedT;
-  } catch (e) {}
+  } catch {}
 
   try {
     const savedList = localStorage.getItem('pwa_teachers_list');
@@ -167,7 +142,7 @@ export function initLocalState() {
       const parsed = JSON.parse(savedList);
       if (Array.isArray(parsed) && parsed.length > 0) state.teachersList = parsed;
     }
-  } catch (e) {}
+  } catch {}
 
   try {
     const cachedAll = localStorage.getItem('pwa_kiosk_schedules_all');
@@ -176,12 +151,10 @@ export function initLocalState() {
       if (parsed && typeof parsed === 'object') {
         state.schedulesAll = parsed;
         const keys = Object.keys(parsed).filter(k => k && k.length > 2);
-        if (keys.length > 0 && state.teachersList.length === 0) {
-          state.teachersList = keys;
-        }
+        if (keys.length > 0 && state.teachersList.length === 0) state.teachersList = keys;
       }
     }
-  } catch (e) {}
+  } catch {}
 
   try {
     const cached = localStorage.getItem('pwa_custom_schedule');
@@ -195,212 +168,10 @@ export function initLocalState() {
         state.bells = target.bells || target.settings?.bellsSchedule || state.bells;
       }
     }
-  } catch (e) {}
+  } catch {}
 
   try {
     const cached = localStorage.getItem('pwa_custom_curriculum');
     if (cached) state.curriculumPrograms = JSON.parse(cached);
-  } catch (e) {}
-
-}
-
-export async function loadTeachers(onTeachersLoaded) {
-  try {
-    // 1. Попытка получить преподавателей из Supabase базы диспетчера
-    const remote = await fetchRemoteScheduleData();
-    if (remote?.teachersList?.length > 0) {
-      state.teachersList = remote.teachersList;
-    }
-
-    // 2. Fallback на локальный API или статический файл
-    if (!state.teachersList || state.teachersList.length === 0) {
-      let list = null;
-      if (!isStaticHost) {
-        const res = await safeFetchJson('./api/teachers', 1500);
-        if (res?.success && Array.isArray(res.teachers)) list = res.teachers;
-      }
-      if (!list) {
-        list = await safeFetchJson(`./data/teachers.json?v=${PWA_VERSION}`, 2000);
-      }
-      if (Array.isArray(list) && list.length > 0) {
-        state.teachersList = list;
-      }
-    }
-
-    // Если текущий преподаватель не выбран, берём первого из списка
-    if (!state.currentTeacher && state.teachersList.length > 0) {
-      state.currentTeacher = state.teachersList[0];
-      try {
-        localStorage.setItem('pwa_current_teacher', state.currentTeacher);
-      } catch (e) {}
-    }
-  } catch (e) {
-    console.warn('loadTeachers error:', e);
-  }
-
-  const select = document.getElementById('teacherSelect');
-  if (select) {
-    select.innerHTML = '';
-    state.teachersList.forEach((t) => {
-      const opt = document.createElement('option');
-      opt.value = t;
-      opt.textContent = t;
-      select.appendChild(opt);
-    });
-    if (state.currentTeacher) {
-      select.value = state.currentTeacher;
-    }
-  }
-
-  updateTeacherDisplay();
-  if (typeof onTeachersLoaded === 'function') onTeachersLoaded();
-}
-
-export async function loadSchedule(onScheduleLoaded, targetTeacher = state.currentTeacher) {
-  try {
-    if (targetTeacher) {
-      state.currentTeacher = targetTeacher;
-      try {
-        localStorage.setItem('pwa_current_teacher', targetTeacher);
-      } catch (e) {}
-    } else if (state.teachersList.length > 0) {
-      state.currentTeacher = state.teachersList[0];
-      targetTeacher = state.currentTeacher;
-    }
-
-    updateTeacherDisplay();
-    let freshData = null;
-
-    // 1. Проверяем кэш всех расписаний в памяти
-    if (targetTeacher && state.schedulesAll && state.schedulesAll[targetTeacher]) {
-      freshData = {
-        success: true,
-        teacher: targetTeacher,
-        lessons: state.schedulesAll[targetTeacher],
-        bells: state.bells,
-      };
-    }
-
-    // 2. Проверяем удаленный Supabase если данных еще нет
-    if (!freshData) {
-      const remote = await fetchRemoteScheduleData();
-      if (remote?.schedulesAll && remote.schedulesAll[targetTeacher]) {
-        freshData = {
-          success: true,
-          teacher: targetTeacher,
-          lessons: remote.schedulesAll[targetTeacher],
-          bells: remote.bells || state.bells,
-        };
-      }
-    }
-
-    // 3. Fallback на API сервера
-    if (!freshData && !isStaticHost) {
-      const apiData = await safeFetchJson(`./api/schedule?teacher=${encodeURIComponent(targetTeacher)}`, 1500);
-      if (apiData?.success && apiData.lessons) freshData = apiData;
-    }
-
-    // 4. Fallback на локальные JSON-файлы
-    if (!freshData) {
-      const [allByTeacher, metadata, singleSchedule] = await Promise.all([
-        safeFetchJson(`./data/schedules_all.json?v=${PWA_VERSION}`, 3000),
-        loadPublishedScheduleMetadata(),
-        safeFetchJson(`./data/schedule.json?v=${PWA_VERSION}`, 2000),
-      ]);
-      if (singleSchedule?.teacher === targetTeacher && singleSchedule.lessons) {
-        freshData = singleSchedule;
-      } else if (allByTeacher?.[targetTeacher]) {
-        freshData = {
-          success: true,
-          teacher: targetTeacher,
-          lessons: allByTeacher[targetTeacher],
-          weekStart: metadata?.weekStart,
-          weekEnd: metadata?.weekEnd,
-          bells: state.bells,
-          hasCurriculum: false,
-        };
-      }
-    }
-
-    if (freshData?.lessons) {
-      rememberScheduleWeek(state.schedule);
-      rememberScheduleWeek(freshData);
-      if (!freshData.weekStart) {
-        const published = await safeFetchJson(`./data/schedule.json?v=${PWA_VERSION}`, 2000);
-        if (published?.teacher === targetTeacher) rememberScheduleWeek(published);
-      }
-      state.schedule = freshData;
-      state.bells = freshData.bells || freshData.settings?.bellsSchedule || state.bells;
-      try {
-        localStorage.setItem('pwa_custom_schedule', JSON.stringify(freshData));
-      } catch (e) {}
-    }
-  } catch (err) {
-    console.warn('Использованы локальные данные расписания:', err);
-  }
-
-  updateHeaderStatus();
-  if (typeof onScheduleLoaded === 'function') onScheduleLoaded();
-}
-
-let studentLoadVersion = 0;
-
-export async function loadStudents(onStudentsLoaded) {
-  const version = ++studentLoadVersion;
-  const accountVersion = accountStorageVersion();
-  if (!accountCanSync()) {
-    if (typeof onStudentsLoaded === 'function') onStudentsLoaded();
-    return;
-  }
-  try {
-    let fresh = null;
-    if (!isStaticHost) {
-      const headers = await getSessionHeaders(state.currentUser?.id);
-      if (accountVersion !== accountStorageVersion()) return;
-      const apiData = await safeFetchJson('./api/students', 1500, { headers: headers || {} });
-      if (apiData?.success && apiData.studentsByGroup) fresh = apiData.studentsByGroup;
-    }
-    const remote = await fetchRemoteStudents();
-    if (version !== studentLoadVersion || accountVersion !== accountStorageVersion()) return;
-    const roster = remote ?? fresh ?? state.studentsByGroup;
-    const merged = { ...roster };
-    for (const { type, group, name, action } of getSyncQueue()) {
-      if (type !== 'student') continue;
-      const names = (merged[group] || []).filter(student => student !== name);
-      if (action === 'save') names.push(name);
-      merged[group] = names.sort((a, b) => a.localeCompare(b, 'ru'));
-    }
-
-    state.studentsByGroup = merged;
-    writeAccountValue('pwa_custom_students', JSON.stringify(merged));
-  } catch (err) {
-    console.warn('Использованы локальные студенты:', err);
-  }
-
-  if (typeof onStudentsLoaded === 'function') onStudentsLoaded();
-}
-
-export async function loadCurriculum(onCurriculumLoaded) {
-  try {
-    let freshCurriculum = null;
-    if (!isStaticHost) {
-      const apiData = await safeFetchJson('./api/curriculum', 1500);
-      if (apiData?.success && apiData.programs) {
-        freshCurriculum = apiData.programs;
-      }
-    }
-
-    if (!freshCurriculum) {
-      freshCurriculum = await safeFetchJson(`./data/curriculum.json?v=${PWA_VERSION}`, 3000);
-    }
-
-    if (freshCurriculum) {
-      state.curriculumPrograms = freshCurriculum;
-      localStorage.setItem('pwa_custom_curriculum', JSON.stringify(freshCurriculum));
-    }
-  } catch (err) {
-    console.warn('Ошибка загрузки КТП:', err);
-  }
-
-  if (typeof onCurriculumLoaded === 'function') onCurriculumLoaded();
+  } catch {}
 }

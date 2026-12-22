@@ -23,12 +23,17 @@ export function updateJournalStudents() {
 
   const rosterKey = Object.keys(state.studentsByGroup || {}).find(k => normalizeGroup(k) === normalizeGroup(group));
   const allStudents = journalStudents(group, (rosterKey && state.studentsByGroup[rosterKey]) || []);
+  const explicitOverrides = new Set();
+  const subKey = Object.keys(state.studentSubgroups || {}).find(k => normalizeGroup(k) === normalizeGroup(group));
+  const subMap = subKey ? state.studentSubgroups[subKey] : null;
+  const recorded = draft.entry?.attendance;
+  const recordedSubgroup = Number(draft.entry?.subgroup);
   let filteredStudents = allStudents.map((s, idx) => {
-    const recorded = draft.entry?.attendance;
-    const recordedSubgroup = Number(draft.entry?.subgroup);
+    const manualSub = getStudentSubgroup(group, s, idx, allStudents.length);
+    const hasManual = subMap && (subMap[s] === 1 || subMap[s] === 2);
     const wasMarked = recorded && Object.hasOwn(recorded, attendanceKey(recorded, s));
-    const sub = wasMarked && (recordedSubgroup === 1 || recordedSubgroup === 2)
-      ? recordedSubgroup : getStudentSubgroup(group, s, idx, allStudents.length);
+    const sub = wasMarked && !hasManual && !explicitOverrides.has(s) && (recordedSubgroup === 1 || recordedSubgroup === 2)
+      ? recordedSubgroup : manualSub;
     return { name: s, subgroup: sub, originalIndex: idx };
   });
 

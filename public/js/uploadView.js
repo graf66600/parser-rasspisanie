@@ -33,6 +33,21 @@ export async function handleFiles(filesList, onUploadSuccess) {
 
   const files = Array.from(filesList || []);
   if (files.length === 0) return;
+  const maxBytes = 25 * 1024 * 1024;
+  const invalidExt = files.find((f) => !/\.(xlsx|xls|pdf)$/i.test(f.name || ''));
+  if (invalidExt) {
+    sStatus.classList.remove('hidden');
+    sStatus.style.cssText = 'padding: 12px; border-radius: 12px; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; font-size: 12px;';
+    sStatus.textContent = `Недопустимый формат файла: ${invalidExt.name}. Допустимы .xlsx, .xls, .pdf.`;
+    return;
+  }
+  const tooLarge = files.find((f) => f.size > maxBytes);
+  if (tooLarge) {
+    sStatus.classList.remove('hidden');
+    sStatus.style.cssText = 'padding: 12px; border-radius: 12px; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; font-size: 12px;';
+    sStatus.textContent = `Файл слишком большой (${Math.round(tooLarge.size / 1024 / 1024)} МБ). Максимум — 25 МБ.`;
+    return;
+  }
 
   const mergeCheckbox = document.getElementById('mergeScheduleCheckbox');
   const isMerge = mergeCheckbox ? mergeCheckbox.checked : true;
@@ -52,6 +67,8 @@ export async function handleFiles(filesList, onUploadSuccess) {
   try {
     const formData = new FormData();
     formData.append('mode', mode);
+    formData.append('weekStart', weekStart);
+    formData.append('weekEnd', shiftScheduleDate(weekStart, 5));
     files.forEach((file) => {
       formData.append('files', file, file.name);
     });
@@ -63,33 +80,35 @@ export async function handleFiles(filesList, onUploadSuccess) {
       body: formData,
     });
 
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (data.success || data.localSaved) {
       for (const [teacher, lessons] of Object.entries(data.uploadedLessons || {})) {
         rememberScheduleWeek({ teacher, lessons, weekStart, updatedAt: data.updatedAt }, isMerge);
       }
     }
-    if (res.ok) {
-      if (data.success) {
-        sStatus.style.cssText = 'padding: 12px; border-radius: 12px; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.3); color: #34d399; font-size: 12px;';
-        const tripCount = data.lessons?.length ?? 0;
-        sStatus.innerHTML = `
-          <div class="font-bold">✅ Расписание успешно обновлено и объединено!</div>
-          <div class="mt-1 text-slate-200">
-            Файлов обработано: <b>${data.processedFiles?.length || files.length}</b> • 
-            Преподавателей: <b>${data.teachersCount}</b> • 
-            Всего пар: <b>${data.totalLessons}</b> • 
-            Пар Трипольского: <b>${tripCount}</b>
-          </div>
-        `;
-        if (typeof onUploadSuccess === 'function') onUploadSuccess();
-        return;
-      }
-    } else if (data.localSaved) {
+    if (res.ok && data.success) {
+      sStatus.style.cssText = 'padding: 12px; border-radius: 12px; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.3); color: #34d399; font-size: 12px;';
+      const tripCount = data.lessons?.length ?? 0;
+      sStatus.innerHTML = `
+        <div class="font-bold">✅ Расписание успешно обновлено и объединено!</div>
+        <div class="mt-1 text-slate-200">
+          Файлов обработано: <b>${data.processedFiles?.length || files.length}</b> • 
+          Преподавателей: <b>${data.teachersCount}</b> • 
+          Всего пар: <b>${data.totalLessons}</b> • 
+          Пар Трипольского: <b>${tripCount}</b>
+        </div>
+      `;
+      if (typeof onUploadSuccess === 'function') onUploadSuccess();
+      return;
+    }
+    if (data.localSaved) {
       sStatus.textContent = data.message;
       if (typeof onUploadSuccess === 'function') onUploadSuccess();
       return;
     }
+    sStatus.style.cssText = 'padding: 12px; border-radius: 12px; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; font-size: 12px;';
+    sStatus.textContent = data.error || data.message || `Ошибка сервера (HTTP ${res.status}).`;
+    return;
   } catch (e) {
     console.warn('Серверный API загрузки недоступен:', e);
   }
@@ -172,6 +191,7 @@ export function setupUploadListeners(onUploadSuccess) {
   sInput?.addEventListener('change', (e) => {
     if (e.target.files && e.target.files.length > 0) {
       handleFiles(e.target.files, onUploadSuccess);
+      e.target.value = '';
     }
   });
 

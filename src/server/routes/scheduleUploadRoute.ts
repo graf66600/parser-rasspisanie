@@ -28,10 +28,14 @@ export async function handleScheduleUpload(
     const bodyBuffer = await readBody(req, MAX_UPLOAD_BODY_BYTES);
     const filesToParse: Array<{ filename: string; buffer: Buffer }> = [];
     let mode = 'append';
+    let weekStart = '';
+    let weekEnd = '';
 
     if (contentType.toLowerCase().includes('multipart/form-data')) {
       const parsed = parseMultipart(bodyBuffer, multipartBoundary(contentType));
       if (parsed.fields.mode) mode = parsed.fields.mode === 'replace' ? 'replace' : 'append';
+      if (parsed.fields.weekStart && /^\d{4}-\d{2}-\d{2}$/.test(parsed.fields.weekStart)) weekStart = parsed.fields.weekStart;
+      if (parsed.fields.weekEnd && /^\d{4}-\d{2}-\d{2}$/.test(parsed.fields.weekEnd)) weekEnd = parsed.fields.weekEnd;
       for (const file of parsed.files) {
         const filename = safeUploadFilename(file.filename, 'schedule_upload.xlsx');
         if (!filename) throw new HttpError(400, 'Небезопасное имя файла');
@@ -104,9 +108,12 @@ export async function handleScheduleUpload(
       }
       const sortedTeachers = Array.from(allTeachersSet).sort((a, b) => a === 'Трипольский' ? -1 : b === 'Трипольский' ? 1 : a.localeCompare(b, 'ru'));
       if (mode === 'replace' || tripolskyLessons.length) storage.saveUserSchedule(defaultUserId, defaultUserId, tripolskyLessons);
-      const scheduleData = { success: true, teacher: 'Трипольский', subject: 'Информатика', lessons: tripolskyLessons, bells: DEFAULT_BELLS, updatedAt: new Date().toISOString() };
+      const updatedAt = new Date().toISOString();
+      const weekMeta = weekStart ? { weekStart, ...(weekEnd ? { weekEnd } : {}) } : {};
+      const scheduleData = { success: true, teacher: 'Трипольский', subject: 'Информатика', lessons: tripolskyLessons, bells: DEFAULT_BELLS, ...weekMeta, updatedAt };
+      const sourceMeta = { updatedAt, ...weekMeta, files: processedFiles };
       try {
-        for (const [name, value] of [['schedule.json', scheduleData], ['teachers.json', sortedTeachers], ['schedules_all.json', lessonsByTeacher]] as const) {
+        for (const [name, value] of [['schedule.json', scheduleData], ['schedule-source.json', sourceMeta], ['teachers.json', sortedTeachers], ['schedules_all.json', lessonsByTeacher]] as const) {
           writeJsonAtomic(path.resolve(CONFIG.DATA_DIR, name), value);
           const publicPath = path.resolve(process.cwd(), 'public', 'data', name);
           if (publicPath.startsWith(`${path.resolve(process.cwd(), 'public', 'data')}${path.sep}`)) writeJsonAtomic(publicPath, value);

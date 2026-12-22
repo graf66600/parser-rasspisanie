@@ -5,6 +5,7 @@ import { state, DAY_NAMES } from './state.js';
 import { loadJournalHistory } from './journalHistory.js';
 import { notifyScheduleChanges } from './notifications.js';
 import { canUseRemoteSchedule } from './scheduleFreshness.js';
+import { getActiveBellsPresetId } from './bellsPresets.js';
 
 import { SUPABASE_URL, getSessionHeaders, getSupabaseClient } from './supabaseClient.js';
 import { hasPendingJournalMutation } from './syncStorage.js';
@@ -82,7 +83,13 @@ export function convertAppDataToPwa(appData) {
     });
   });
 
-  return { schedulesAll, teachersList, bells };
+  return {
+    schedulesAll,
+    teachersList,
+    bells,
+    weekStart: appData.weekStart || undefined,
+    weekEnd: appData.weekEnd || undefined,
+  };
 }
 
 // ==========================================================================
@@ -110,7 +117,7 @@ export async function fetchRemoteScheduleData() {
       } catch (e) {}
     }
 
-    if (converted.bells && converted.bells.length > 0) {
+    if (converted.bells && converted.bells.length > 0 && getActiveBellsPresetId() === 'standard') {
       state.bells = converted.bells;
     }
 
@@ -126,6 +133,8 @@ export async function fetchRemoteScheduleData() {
           success: true,
           teacher: state.currentTeacher,
           lessons: converted.schedulesAll[state.currentTeacher],
+          weekStart: converted.weekStart || state.schedule?.weekStart,
+          weekEnd: converted.weekEnd || state.schedule?.weekEnd,
           bells: state.bells,
         };
         try {
@@ -216,7 +225,7 @@ function handleScheduleRealtimePayload(appData, onScheduleUpdated) {
     if (converted.teachersList.length > 0) {
       state.teachersList = converted.teachersList;
     }
-    if (converted.bells.length > 0) {
+    if (converted.bells.length > 0 && getActiveBellsPresetId() === 'standard') {
       state.bells = converted.bells;
     }
     state.schedulesAll = converted.schedulesAll;
@@ -237,6 +246,8 @@ function handleScheduleRealtimePayload(appData, onScheduleUpdated) {
         success: true,
         teacher: curTeacher,
         lessons: newLessons,
+        weekStart: converted.weekStart || state.schedule?.weekStart,
+        weekEnd: converted.weekEnd || state.schedule?.weekEnd,
         bells: state.bells,
       };
       try {

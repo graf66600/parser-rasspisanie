@@ -1,4 +1,4 @@
-const CACHE_NAME = 'schedule-pwa-v93';
+const CACHE_NAME = 'schedule-pwa-v94';
 const CRITICAL_ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const CRITICAL_ASSETS = [
   './app.js',
   './js/swUpdater.js',
   './js/state.js',
+  './js/stateLoaders.js',
   './js/cacheHelper.js',
 ];
 
@@ -48,11 +49,13 @@ const OPTIONAL_ASSETS = [
   './js/legacyAccountData.js',
   './js/supabaseSync.js',
   './js/scheduleView.js',
+  './js/scheduleOverrideDialog.js',
   './js/scheduleSlots.js',
   './js/scheduleCompletion.js',
   './js/scheduleCompletionView.js',
   './js/scheduleDates.js',
   './js/notifications.js',
+  './js/notificationScheduler.js',
   './js/notificationAudio.js',
   './js/notificationToast.js',
   './js/journalView.js',
@@ -61,6 +64,7 @@ const OPTIONAL_ASSETS = [
   './js/journalHistory.js',
   './js/journalReportView.js',
   './js/journalSummaryView.js',
+  './js/journalSummaryExport.js',
   './js/summaryGrading.js',
   './js/journalStats.js',
   './js/journalAttendance.js',
@@ -69,6 +73,7 @@ const OPTIONAL_ASSETS = [
   './js/scheduleArchive.js',
   './js/teachingLoad.js',
   './js/studentsView.js',
+  './js/studentsImport.js',
   './js/studentSubgroups.js',
   './js/uploadView.js',
   './js/photoStorage.js',

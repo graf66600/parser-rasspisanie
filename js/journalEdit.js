@@ -9,11 +9,12 @@ import { resetJournalDraft, boundJournalEntry } from './journalDraft.js';
 import { normalizeGroup, effectiveSubgroup, matchesJournalTeacher, matchingGroupOption } from './lessonProgress.js';
 import { escapeHtml } from './attendanceUtils.js';
 import { markJournalClean } from './formGuard.js';
+import { scheduleDate } from './scheduleDates.js';
 
 export function findExistingJournalEntry(group, lessonNum, date, subgroup, teacher) {
   if (!state.journalEntries || !Array.isArray(state.journalEntries)) return null;
   const currentTeacher = teacher || state.currentTeacher || '';
-  const targetDate = date || new Date().toISOString().split('T')[0];
+  const targetDate = date || scheduleDate();
   const targetLesson = Number(lessonNum);
   const owner = { currentTeacher };
   const targetSub = effectiveSubgroup(owner, { group, subgroup });
@@ -58,6 +59,7 @@ export function loadEntryToForm(entry) {
   }
 
   resetJournalDraft(entry);
+  markJournalClean();
   updateJournalStudents();
   renderJournalStats(entry.group);
 
