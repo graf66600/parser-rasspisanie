@@ -6,42 +6,27 @@ import { formatScheduleDate } from './scheduleDates.js';
 import { studentAttendance, attendanceText, escapeHtml } from './attendanceUtils.js';
 import { summaryForGroup } from './journalReportView.js';
 import { lessonType, matchesJournalTeacher, normalizeGroup, uniqueGroupNames } from './lessonProgress.js';
+import {
+  calculateStudentStats,
+  calculateGroupSummaryStats,
+  getFinalGradeClass,
+  isAttestationEntry,
+} from './summaryGrading.js';
+
+export { calculateStudentStats };
 
 const shortTypes = { theory: 'Л', practice: 'П', exam: 'Экз.' };
 
-export function calculateStudentStats(student, entries) {
-  let absentCount = 0;
-  let excusedCount = 0;
-  let presentCount = 0;
-  const grades = [];
-
-  entries.forEach((entry) => {
-    const att = studentAttendance(entry, student);
-    if (!att) return;
-    if (att._alternatives?.status) { /* displayed as a conflict, not counted as certain */ }
-    else if (att.status === 'absent') absentCount++;
-    else if (att.status === 'excused') excusedCount++;
-    else presentCount++;
-
-    if (!att._alternatives?.grade && att.grade && !isNaN(Number(att.grade))) {
-      grades.push(Number(att.grade));
-    }
-  });
-
-  const avgGrade = grades.length > 0
-    ? (grades.reduce((a, b) => a + b, 0) / grades.length).toFixed(2)
-    : null;
-
-  return { absentCount, excusedCount, presentCount, grades, avgGrade };
-}
-
-function getAvgGradeClass(avg) {
-  if (!avg) return 'avg-none';
-  const num = Number(avg);
-  if (num >= 4.5) return 'avg-excel';
-  if (num >= 3.5) return 'avg-good';
-  if (num >= 2.5) return 'avg-sat';
-  return 'avg-bad';
+function buildFinalTitle(stats) {
+  if (stats.isNotAttested) {
+    const scoreNote = stats.avgGrade ? ` Расчётный балл: ${stats.avgGrade}.` : '';
+    return `Не аттестован: пропущено ${stats.totalAbsences} из ${stats.conductedCount} пар (${stats.absencePercent}%, >50%).${scoreNote}`;
+  }
+  if (stats.finalGrade === null) return 'Нет оценок';
+  if (stats.currentAvg && stats.examAvg) {
+    return `Итоговая оценка: ${stats.finalGrade} (тек. ${stats.currentAvg} × 50% + атт. ${stats.examAvg} × 50% = ${stats.avgGrade})`;
+  }
+  return `Итоговая оценка: ${stats.finalGrade} (балл: ${stats.avgGrade})`;
 }
 
 export function renderSummaryTable(group) {
@@ -66,19 +51,14 @@ export function renderSummaryTable(group) {
     return;
   }
 
-  // Общая статистика
-  let totalGradesCount = 0;
-  let totalGradesSum = 0;
-  let totalAbsences = 0;
+  const hasAttestation = entries.some((e) => !e.scheduleOnly && isAttestationEntry(e, program));
+  const studentStats = students.map((student) => ({
+    student,
+    stats: calculateStudentStats(student, entries, program),
+  }));
+  const groupSummary = calculateGroupSummaryStats(studentStats.map((item) => item.stats));
 
-  const rowsHtml = students.map((student, idx) => {
-    const stats = calculateStudentStats(student, entries);
-    if (stats.grades.length > 0) {
-      totalGradesCount += stats.grades.length;
-      totalGradesSum += stats.grades.reduce((a, b) => a + b, 0);
-    }
-    totalAbsences += stats.absentCount + stats.excusedCount;
-
+  const rowsHtml = studentStats.map(({ student, stats }, idx) => {
     const cellsHtml = entries.map((entry) => {
       const att = studentAttendance(entry, student);
       if (!att) return `<td class="cell-mark cell-empty">—</td>`;
@@ -88,8 +68,18 @@ export function renderSummaryTable(group) {
       return `<td class="cell-mark ${cls}" title="${escapeHtml(student)}: ${escapeHtml(att.comment || attendanceText(att))}">${escapeHtml(attendanceText(att))}${conflicts ? '<small>разные записи</small>' : ''}</td>`;
     }).join('');
 
-    const avgBadge = stats.avgGrade
-      ? `<span class="avg-score-badge ${getAvgGradeClass(stats.avgGrade)}">${stats.avgGrade}</span>`
+    const absTotalText = stats.totalAbsences > 0
+      ? `${stats.totalAbsences} (${stats.absencePercent}%)`
+      : '0';
+    const absTotalTitle = `${stats.totalAbsences} пар (${stats.totalAbsences * 2} ак. ч.) из ${stats.conductedCount} проведённых (${stats.absencePercent}%)${stats.isNotAttested ? ' — превышен порог 50% (н/а)' : ''}`;
+    const examCell = hasAttestation
+      ? `<td class="cell-exam-grade">${stats.examGrades.join(', ') || '—'}</td>`
+      : '';
+    const avgTitle = stats.currentAvg && stats.examAvg
+      ? `Текущий: ${stats.currentAvg} (50%) + Аттестация: ${stats.examAvg} (50%) = ${stats.avgGrade}`
+      : stats.avgGrade ? `Средний балл: ${stats.avgGrade}` : 'Нет оценок';
+    const finalBadge = stats.finalGrade !== null
+      ? `<span class="avg-score-badge ${getFinalGradeClass(stats.finalGrade)}" title="${escapeHtml(buildFinalTitle(stats))}">${stats.finalGrade}</span>`
       : `<span class="text-slate-500">—</span>`;
 
     return `
@@ -97,29 +87,31 @@ export function renderSummaryTable(group) {
         <td class="cell-num">${idx + 1}</td>
         <td class="cell-name" title="${escapeHtml(student)}">${escapeHtml(student)}</td>
         ${cellsHtml}
-        <td class="cell-stat text-rose-400 font-bold">${stats.absentCount || '0'}</td>
-        <td class="cell-stat text-amber-400 font-medium">${stats.excusedCount || '0'}</td>
-        <td class="cell-grades-list">${stats.grades.join(', ') || '—'}</td>
-        <td class="cell-avg">${avgBadge}</td>
+        <td class="cell-stat text-rose-400 font-bold" title="${stats.absentCount} пар (${stats.absentCount * 2} ак. ч.)">${stats.absentCount || '0'}</td>
+        <td class="cell-stat text-amber-400 font-medium" title="${stats.excusedCount} пар (${stats.excusedCount * 2} ак. ч.)">${stats.excusedCount || '0'}</td>
+        <td class="cell-stat ${stats.isNotAttested ? 'cell-abs-risk' : 'text-slate-300'}" title="${escapeHtml(absTotalTitle)}">${absTotalText}</td>
+        <td class="cell-grades-list">${stats.currentGrades.join(', ') || '—'}</td>
+        ${examCell}
+        <td class="cell-score-avg" title="${escapeHtml(avgTitle)}">${stats.avgGrade || '—'}</td>
+        <td class="cell-avg">${finalBadge}</td>
       </tr>
     `;
   }).join('');
 
   const { counts } = report;
   const scheduledCount = entries.length - report.entries.length;
-
-  // Заголовки дат занятий
   const dateHeaders = entries.map((e, idx) => {
     const d = e.date ? formatScheduleDate(e.date, false) : `Урок ${idx + 1}`;
-    const typeShort = shortTypes[lessonType(e, program)] || '—';
+    const type = lessonType(e, program);
+    const typeShort = shortTypes[type] || '—';
     const subgLbl = e.subgroup ? ` (${e.subgroup})` : '';
-    return `<th class="header-lesson" title="Пара №${idx + 1}${e.subgroup ? ` (подгр. ${e.subgroup})` : ''} (${e.date ? formatScheduleDate(e.date) : 'дата не указана'}): ${e.topic || 'Без темы'}">
+    const attTag = !e.scheduleOnly && isAttestationEntry(e, program) && type !== 'exam' ? ' · Атт.' : '';
+    return `<th class="header-lesson" title="Пара №${idx + 1}${e.subgroup ? ` (подгр. ${e.subgroup})` : ''} (${e.date ? formatScheduleDate(e.date) : 'дата не указана'}): ${escapeHtml(e.topic || 'Без темы')}">
       <div class="h-date">${d}</div>
-      <div class="h-type">${typeShort}${subgLbl}${e.scheduleOnly ? ' · план' : ''}</div>
+      <div class="h-type">${typeShort}${subgLbl}${attTag}${e.scheduleOnly ? ' · план' : ''}</div>
     </th>`;
   }).join('');
 
-  // Подвал: пропуски по каждому занятию
   const footAbsents = entries.map((e) => {
     let abs = 0;
     Object.values(e.attendance || {}).forEach((a) => {
@@ -128,7 +120,10 @@ export function renderSummaryTable(group) {
     return `<td class="cell-foot-abs">${e.scheduleOnly ? '—' : abs}</td>`;
   }).join('');
 
-  const groupAvg = totalGradesCount > 0 ? (totalGradesSum / totalGradesCount).toFixed(2) : '—';
+  const summaryColsCount = hasAttestation ? 7 : 6;
+  const examHeader = hasAttestation
+    ? `<th class="header-stat" title="Оценка за экзамен / дифференцированный зачёт (вес 50%)">Атт.</th>`
+    : '';
 
   container.innerHTML = `
     <div class="summary-meta-bar">
@@ -138,8 +133,14 @@ export function renderSummaryTable(group) {
       <div class="meta-item"><span>Практик:</span> <b>${counts.practice}</b></div>
       ${counts.other ? `<div class="meta-item"><span>Другие записи:</span> <b>${counts.other}</b></div>` : ''}
       <div class="meta-item"><span>Студентов:</span> <b>${students.length}</b></div>
-      <div class="meta-item"><span>Всего пропусков:</span> <b>${totalAbsences}</b></div>
-      <div class="meta-item"><span>Ср. балл группы:</span> <b class="text-blue-400">${groupAvg}</b></div>
+      <div class="meta-item"><span>Всего пропусков:</span> <b>${groupSummary.totalAbsences} пар</b></div>
+      <div class="meta-item"><span>Ср. балл группы:</span> <b class="text-blue-400">${groupSummary.groupAvg}</b></div>
+      ${groupSummary.passRate !== null ? `<div class="meta-item"><span>Успеваемость:</span> <b class="text-emerald-400">${groupSummary.passRate}%</b></div>` : ''}
+      ${groupSummary.qualityRate !== null ? `<div class="meta-item"><span>Качество:</span> <b class="text-sky-400">${groupSummary.qualityRate}%</b></div>` : ''}
+      ${groupSummary.notAttestedCount > 0 ? `<div class="meta-item"><span>н/а:</span> <b class="text-rose-400">${groupSummary.notAttestedCount}</b></div>` : ''}
+    </div>
+    <div class="summary-rule-hint">
+      Пороги: 5 (≥4.60) · 4 (≥3.60) · 3 (≥2.60) · н/а (&gt;50% пропусков)${hasAttestation ? ' · Аттестация: 50% / 50%' : ''}
     </div>
     <div class="summary-table-scroll">
       <table class="summary-table" id="summaryPrintTable">
@@ -148,10 +149,13 @@ export function renderSummaryTable(group) {
             <th class="header-num">№</th>
             <th class="header-name">Студент</th>
             ${dateHeaders}
-            <th class="header-stat" title="Пропуски неуважительные">Н</th>
-            <th class="header-stat" title="Пропуски по уважительной">У</th>
+            <th class="header-stat" title="Пропуски неуважительные (в парах; 1 пара = 2 ак. ч.)">Н</th>
+            <th class="header-stat" title="Пропуски по уважительной причине (в парах; 1 пара = 2 ак. ч.)">У</th>
+            <th class="header-stat" title="Всего пропусков в парах и % от проведённых занятий">Проп.</th>
             <th class="header-grades">Оценки</th>
-            <th class="header-avg" title="Средняя семестровая оценка">Семестр.</th>
+            ${examHeader}
+            <th class="header-stat" title="Расчётный средний / средневзвешенный балл">Ср. балл</th>
+            <th class="header-avg" title="Итоговая семестровая оценка (4.60 / 3.60 / 2.60, н/а при >50% пропусков)">Итог</th>
           </tr>
         </thead>
         <tbody>
@@ -161,7 +165,7 @@ export function renderSummaryTable(group) {
           <tr>
             <td colspan="2" class="foot-title">Итого отсутствовало:</td>
             ${footAbsents}
-            <td colspan="4" class="foot-legend">Ср. балл: <b>${groupAvg}</b></td>
+            <td colspan="${summaryColsCount}" class="foot-legend">Ср. балл: <b>${groupSummary.groupAvg}</b>${groupSummary.passRate !== null ? ` · Усп.: <b>${groupSummary.passRate}%</b> · Кач.: <b>${groupSummary.qualityRate}%</b>` : ''}</td>
           </tr>
         </tfoot>
       </table>
@@ -230,12 +234,21 @@ export function exportSummaryToCsv(group) {
   entries.forEach((e, idx) => {
     header.push(`${e.date ? formatScheduleDate(e.date) : `Урок_${idx + 1}`} (${shortTypes[lessonType(e, program)] || '—'}${e.scheduleOnly ? ', план' : ''})`);
   });
-  header.push('Пропусков (Н)', 'Уважительных (У)', 'Все оценки', 'Семестровая (Ср.балл)');
+  header.push(
+    'Пропусков Н (пар)',
+    'Уважительных У (пар)',
+    'Всего пропусков (пар)',
+    'Пропуски (%)',
+    'Текущие оценки',
+    'Аттестация (50%)',
+    'Расчётный балл',
+    'Итоговая оценка'
+  );
 
   const csvRows = [header.join(';')];
 
   students.forEach((student, idx) => {
-    const stats = calculateStudentStats(student, entries);
+    const stats = calculateStudentStats(student, entries, program);
     const row = [idx + 1, `"${student.replace(/"/g, '""')}"`];
 
     entries.forEach((e) => {
@@ -244,7 +257,16 @@ export function exportSummaryToCsv(group) {
       else row.push(attendanceText(att));
     });
 
-    row.push(stats.absentCount, stats.excusedCount, `"${stats.grades.join(', ')}"`, stats.avgGrade || '');
+    row.push(
+      stats.absentCount,
+      stats.excusedCount,
+      stats.totalAbsences,
+      `${stats.absencePercent}%`,
+      `"${stats.currentGrades.join(', ')}"`,
+      `"${stats.examGrades.join(', ')}"`,
+      stats.avgGrade || '',
+      stats.finalGrade !== null ? stats.finalGrade : ''
+    );
     csvRows.push(row.join(';'));
   });
 

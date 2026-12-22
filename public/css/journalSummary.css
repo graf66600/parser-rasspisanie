@@ -92,6 +92,15 @@
   flex-wrap: wrap;
 }
 .meta-item b { color: #f1f5f9; }
+.summary-rule-hint {
+  padding: 5px 16px;
+  background: rgba(15, 23, 42, 0.55);
+  border-bottom: 1px solid #1e293b;
+  font-size: 10.5px;
+  color: #64748b;
+  line-height: 1.35;
+  word-break: break-word;
+}
 
 /* СКРОЛЛ И ТАБЛИЦА */
 .summary-table-scroll {
@@ -146,6 +155,9 @@
 .cell-grade.grade-3 { background: rgba(245, 158, 11, 0.22); color: #fbbf24; }
 .cell-grade.grade-2 { background: rgba(239, 68, 68, 0.25); color: #f87171; }
 .cell-grades-list { color: #94a3b8; font-size: 10.5px; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+.cell-exam-grade { color: #c4b5fd; background: rgba(139, 92, 246, 0.14); font-weight: 700; font-size: 11.5px; }
+.cell-score-avg { color: #cbd5e1; font-variant-numeric: tabular-nums; font-size: 11px; }
+.cell-abs-risk { background: rgba(244, 63, 94, 0.22); color: #fda4af; font-weight: 800; }
 
 /* БЕЙДЖИ СРЕДНЕГО СЕМЕСТРОВОГО БАЛЛА */
 .avg-score-badge {
@@ -159,6 +171,7 @@
 .avg-good { background: rgba(59, 130, 246, 0.25); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.4); }
 .avg-sat { background: rgba(245, 158, 11, 0.25); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); }
 .avg-bad { background: rgba(239, 68, 68, 0.25); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
+.avg-na { background: rgba(244, 63, 94, 0.3); color: #fecdd3; border: 1px solid rgba(244, 63, 94, 0.55); }
 
 .foot-title { text-align: right !important; font-weight: 700; color: #94a3b8; }
 .cell-foot-abs { font-weight: 700; color: #f87171; font-size: 10.5px; }
@@ -216,6 +229,7 @@
   .summary-modal-actions, .open-summary-btn, header, nav { display: none !important; }
   .summary-header-title { color: #000000 !important; font-size: 16pt; }
   .summary-header-sub { color: #333333 !important; font-size: 10pt; }
+  .summary-rule-hint { color: #333333 !important; background: transparent !important; border-color: #999999 !important; }
   .summary-table-scroll { overflow: visible !important; padding: 0 !important; }
   .summary-table { border: 1.5pt solid #000000 !important; color: #000000 !important; font-size: 9pt; }
   .summary-table th, .summary-table td {
