@@ -5,6 +5,7 @@ import { ensureJournalRecovery, getJournalConflicts, makeJournalBackup, readLoca
   rememberJournalBaseline, resolveJournalConflict } from './journalRecovery.js';
 import { mergeJournalEntry } from './journalMerge.js';
 import { hasUnsavedJournalMarks } from './journalDraft.js';
+import { showInAppToast } from './notificationToast.js';
 
 const element = (tag, className, text) => {
   const node = document.createElement(tag);
@@ -108,7 +109,7 @@ function showJournalConflicts() {
         const entries = readLocalJournal();
         const index = entries.findIndex(entry => entry.id === conflict.id);
         if (index < 0 || JSON.stringify(entries[index]) !== JSON.stringify(snapshot)) {
-          alert('Запись изменилась во время сравнения. Откройте сравнение заново.'); return;
+          showInAppToast({ title: 'Сравнение отметок', body: 'Запись изменилась во время сравнения. Откройте сравнение заново.', icon: '⚠️', duration: 5000 }); return;
         }
         ensureJournalRecovery();
         const entry = structuredClone(mergeJournalEntry(entries[index], conflict.remote, undefined, true).entry);
@@ -125,7 +126,7 @@ function showJournalConflicts() {
         dialog.close();
         window.dispatchEvent(new Event('pwa_journal_updated'));
         void flushSyncQueue();
-      } catch { alert('Не удалось сохранить выбор. Исходные версии не удалены. Выгрузите резервную копию.'); }
+      } catch { showInAppToast({ title: 'Сравнение отметок', body: 'Не удалось сохранить выбор. Исходные версии не удалены. Выгрузите резервную копию.', icon: '⚠️', duration: 5000 }); }
     };
     card.append(apply); dialog.append(card);
   }

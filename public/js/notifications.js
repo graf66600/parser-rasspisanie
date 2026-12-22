@@ -146,11 +146,13 @@ export function updateNotificationUI() {
       : '<span>🔔</span><span class="hidden sm:inline">Уведомления</span>';
     headerBtn.className = `notification-toggle-btn ${enabled ? 'btn-notif-active' : 'btn-notif-inactive'}`;
     headerBtn.title = enabled ? 'Уведомления включены' : 'Уведомления выключены';
+    headerBtn.setAttribute('aria-pressed', String(enabled));
   }
   const bannerBtn = document.getElementById('bannerToggleNotifBtn');
   if (bannerBtn) {
     bannerBtn.textContent = enabled ? 'Включены' : 'Включить';
     bannerBtn.className = `notif-toggle-pill ${enabled ? 'notif-toggle-on' : 'notif-toggle-off'}`;
+    bannerBtn.setAttribute('aria-pressed', String(enabled));
   }
   const leadSelect = document.getElementById('notifLeadTimeSelect');
   if (leadSelect && leadSelect.value !== String(leadMin)) leadSelect.value = String(leadMin);

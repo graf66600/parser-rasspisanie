@@ -4,6 +4,7 @@ import { studentAttendance, attendanceText } from './attendanceUtils.js';
 import { summaryForGroup } from './journalReportView.js';
 import { lessonType } from './lessonProgress.js';
 import { calculateStudentStats, isAttestationEntry } from './summaryGrading.js';
+import { showInAppToast } from './notificationToast.js';
 
 const shortTypes = { theory: 'Л', practice: 'П', exam: 'Экз.' };
 
@@ -69,7 +70,7 @@ export function buildSummaryCsvContent(group, explicitSubgroup) {
 
 export function exportSummaryToCsv(group, explicitSubgroup) {
   const csvContent = buildSummaryCsvContent(group, explicitSubgroup);
-  if (!csvContent) { alert('Нет данных для выгрузки'); return; }
+  if (!csvContent) { showInAppToast({ title: 'Ведомость', body: 'Нет данных для выгрузки', icon: '⚠️', duration: 4000 }); return; }
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

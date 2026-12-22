@@ -15,15 +15,18 @@ import { setupAuthListeners, promptTeacherAuth, updateAuthModeUI } from './js/au
 import { setupRealtimeSubscription, syncJournalRealtimeSubscription } from './js/supabaseSync.js';
 import { setupKioskEventListeners } from './js/kioskView.js';
 import { setupSyncQueueAutoFlush } from './js/syncQueue.js';
-import { setupFormGuard, checkCanSwitchTab } from './js/formGuard.js';
+import { setupFormGuard } from './js/formGuard.js';
 import { fetchRemoteSubgroups } from './js/studentSubgroups.js';
 import { setupJournalSafety } from './js/journalSafetyView.js';
 import { flushSyncQueue } from './js/syncQueue.js';
 import { matchingGroupOption, effectiveSubgroup } from './js/lessonProgress.js';
-import { canOpenUsers, openUsers, setupUsers } from './js/staffView.js';
+import { setupUsers } from './js/staffView.js';
 import { initServiceWorkerUpdater } from './js/swUpdater.js';
+import { getTabElements, switchTab as switchAppTab, setupTabNavigation } from './js/tabNav.js';
+import { setupModalA11y } from './js/modalA11y.js';
 
 initServiceWorkerUpdater();
+setupModalA11y();
 
 // Установка PWA
 let deferredPrompt;
@@ -54,54 +57,11 @@ forceRefreshBtn?.addEventListener('click', async () => {
 });
 
 // Управление табами
-const tabs = {
-  tabSchedule: document.getElementById('tabSchedule'),
-  tabJournal: document.getElementById('tabJournal'),
-  tabStudents: document.getElementById('tabStudents'),
-  tabUpload: document.getElementById('tabUpload'),
-  tabBells: document.getElementById('tabBells'),
-  tabUsers: document.getElementById('tabUsers'),
-};
-
-const navButtons = document.querySelectorAll('.tab-nav-btn');
-
+const tabs = getTabElements();
 export function switchTab(tabId) {
-  if (tabId === 'tabUsers' && !canOpenUsers()) return;
-  if (['tabJournal', 'tabStudents', 'tabUpload'].includes(tabId) && !state.canUseJournal) return;
-  const currentTab = Object.keys(tabs).find((id) => tabs[id] && !tabs[id].classList.contains('hidden'));
-  if (!checkCanSwitchTab(tabId, currentTab)) return;
-  Object.keys(tabs).forEach((id) => {
-    if (tabs[id]) tabs[id].classList.toggle('hidden', id !== tabId);
-  });
-
-  navButtons.forEach((btn) => {
-    const isTarget = btn.getAttribute('data-tab') === tabId;
-    btn.classList.toggle('text-blue-500', isTarget);
-    btn.classList.toggle('active-tab-nav', isTarget);
-    btn.classList.toggle('text-slate-400', !isTarget);
-  });
-
-  if (tabId === 'tabJournal') {
-    loadJournalHistory();
-    updateJournalStudents();
-    const g = document.getElementById('journalGroupSelect')?.value;
-    const l = document.getElementById('journalLessonNumSelect')?.value;
-    const topicInput = document.getElementById('journalTopicInput');
-    if (topicInput && (!topicInput.value || topicInput.value.trim() === '')) {
-      autoFillTopicForGroup(g, l);
-    }
-  } else if (tabId === 'tabStudents') {
-    renderManageStudents(updateJournalStudents);
-  } else if (tabId === 'tabBells') {
-    renderBells();
-  } else if (tabId === 'tabUsers') {
-    void openUsers();
-  }
+  switchAppTab(tabId, tabs);
 }
-
-navButtons.forEach((btn) => {
-  btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
-});
+setupTabNavigation(tabs);
 
 // Переход в журнал из расписания
 function onOpenLessonInJournal(group, lessonNum, date, subgroup) {

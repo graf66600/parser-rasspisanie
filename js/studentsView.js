@@ -19,6 +19,8 @@ import {
   parseStudentTextLines,
   parseStudentRows,
 } from './studentsImport.js';
+import { showInAppToast } from './notificationToast.js';
+const notify = (msg, icon = 'ℹ️') => showInAppToast({ title: 'Студенты', body: msg, icon, duration: 4000 });
 
 async function ensureXLSX() {
   if (window.XLSX) return window.XLSX;
@@ -195,9 +197,9 @@ export function setupStudentsListeners(onStudentsChanged) {
     const result = applyImportedStudents(group, lines, replaceMode, onStudentsChanged);
     if (!result) return;
     textarea.value = '';
-    alert(replaceMode
-      ? `✅ Список группы ${group} заменён (${result.count} студ., удалено: ${result.removed}).`
-      : `✅ В группу ${group} добавлено: ${result.added} (всего: ${result.count}).`);
+    notify(replaceMode
+      ? `Список группы ${group} заменён (${result.count} студ., удалено: ${result.removed}).`
+      : `В группу ${group} добавлено: ${result.added} (всего: ${result.count}).`, '✅');
   };
 
   document.getElementById('appendBulkStudentsBtn')?.addEventListener('click', () => handleBulkText(false));
@@ -209,9 +211,9 @@ export function setupStudentsListeners(onStudentsChanged) {
     const group = document.getElementById('manageGroupSelect')?.value;
     if (!file || !group) return;
     const check = isAllowedStudentFile(file);
-    if (!check.ok) { alert(check.error); return; }
+    if (!check.ok) { notify(check.error, '⚠️'); return; }
     if (check.isExcel) {
-      try { await ensureXLSX(); } catch { alert('Не удалось загрузить библиотеку для чтения Excel'); return; }
+      try { await ensureXLSX(); } catch { notify('Не удалось загрузить библиотеку для чтения Excel', '⚠️'); return; }
     }
     const reader = new FileReader();
     reader.onload = (evt) => {
@@ -230,12 +232,12 @@ export function setupStudentsListeners(onStudentsChanged) {
           const replaceMode = Boolean(document.getElementById('studentsImportReplaceCheckbox')?.checked);
           const result = applyImportedStudents(group, names, replaceMode, onStudentsChanged);
           if (result) {
-            alert(replaceMode
-              ? `✅ Список группы ${group} заменён (${result.count} студ., удалено: ${result.removed}).`
-              : `✅ Добавлено ${result.added} студ. в группу ${group} (всего: ${result.count}).`);
+            notify(replaceMode
+              ? `Список группы ${group} заменён (${result.count} студ., удалено: ${result.removed}).`
+              : `Добавлено ${result.added} студ. в группу ${group} (всего: ${result.count}).`, '✅');
           }
-        } else alert('В файле не найдено ФИО студентов');
-      } catch { alert('Ошибка парсинга файла со студентами'); }
+        } else notify('В файле не найдено ФИО студентов', '⚠️');
+      } catch { notify('Ошибка парсинга файла со студентами', '⚠️'); }
     };
     if (check.isExcel) reader.readAsBinaryString(file);
     else reader.readAsArrayBuffer(file);

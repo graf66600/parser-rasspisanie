@@ -4,7 +4,7 @@
   "description": "PWA расписание занятий и мобильный электронный журнал",
   "start_url": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#090d16",
   "theme_color": "#2563eb",
   "icons": [

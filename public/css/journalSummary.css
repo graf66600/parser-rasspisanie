@@ -6,7 +6,7 @@
 .summary-modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: var(--z-modal, 100);
   background: rgba(2, 6, 23, 0.85);
   backdrop-filter: blur(8px);
   display: flex;
@@ -59,6 +59,9 @@
   flex-wrap: wrap;
 }
 
+.summary-btn, #summaryGroupSelect, #summarySubgroupSelect {
+  min-height: 40px;
+}
 .summary-btn {
   font-size: 11px;
   font-weight: 600;
@@ -97,7 +100,7 @@
   background: rgba(15, 23, 42, 0.55);
   border-bottom: 1px solid #1e293b;
   font-size: 10.5px;
-  color: #64748b;
+  color: #94a3b8;
   line-height: 1.35;
   word-break: break-word;
 }
@@ -139,15 +142,15 @@
 .header-lesson { min-width: 40px; padding: 4px 6px; }
 .h-date { font-size: 10.5px; font-weight: 700; color: #60a5fa; }
 .h-type { font-size: 9.5px; color: #94a3b8; }
-.cell-num { color: #64748b; font-weight: 600; width: 28px; }
+.cell-num { color: #94a3b8; font-weight: 600; width: 28px; }
 .cell-name { font-weight: 600; color: #f8fafc; }
 
 /* ОТМЕТКИ В ТАБЛИЦЕ */
 .cell-mark { font-weight: 700; }
 .cell-absent { background: rgba(239, 68, 68, 0.2); color: #f87171; }
 .cell-excused { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
-.cell-present { color: #475569; font-size: 13px; }
-.cell-empty { color: #334155; }
+.cell-present { color: #94a3b8; font-size: 13px; }
+.cell-empty { color: #8ea2bc; }
 
 .cell-grade { font-size: 12px; }
 .cell-grade.grade-5 { background: rgba(16, 185, 129, 0.22); color: #34d399; }
@@ -207,32 +210,44 @@
 /* СТИЛИ ДЛЯ ПЕЧАТИ (A4 LANDSCAPE / PDF) */
 @media print {
   @page { size: landscape; margin: 8mm; }
-  body * { visibility: hidden; }
-  #journalSummaryModal, #journalSummaryModal * { visibility: visible; }
-  #journalSummaryModal {
-    position: absolute;
-    inset: 0;
-    width: 100%;
+  html, body {
     background: #ffffff !important;
     color: #000000 !important;
-    padding: 0;
-    z-index: 99999;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  body:has(#journalSummaryModal:not(.hidden)) > :not(#journalSummaryModal) {
+    display: none !important;
+  }
+  #journalSummaryModal:not(.hidden) {
+    position: static !important;
+    display: block !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 0 !important;
+    overflow: visible !important;
   }
   .summary-modal-window {
     border: none !important;
     box-shadow: none !important;
     max-width: 100% !important;
     max-height: none !important;
+    overflow: visible !important;
     background: #ffffff !important;
     color: #000000 !important;
   }
   .summary-modal-actions, .open-summary-btn, header, nav { display: none !important; }
-  .summary-header-title { color: #000000 !important; font-size: 16pt; }
-  .summary-header-sub { color: #333333 !important; font-size: 10pt; }
+  .summary-modal-header { background: #ffffff !important; border-color: #999999 !important; }
+  .summary-header-title { color: #000000 !important; font-size: 15pt; }
+  .summary-header-sub, .summary-meta-bar, .summary-meta-bar b { color: #000000 !important; background: #ffffff !important; }
   .summary-rule-hint { color: #333333 !important; background: transparent !important; border-color: #999999 !important; }
   .summary-table-scroll { overflow: visible !important; padding: 0 !important; }
-  .summary-table { border: 1.5pt solid #000000 !important; color: #000000 !important; font-size: 9pt; }
+  .summary-table { border: 1.5pt solid #000000 !important; color: #000000 !important; font-size: 8.5pt; white-space: normal !important; }
+  .summary-table thead { display: table-header-group; }
+  .summary-table tr { break-inside: avoid; page-break-inside: avoid; }
   .summary-table th, .summary-table td {
+    position: static !important;
     border: 0.75pt solid #333333 !important;
     color: #000000 !important;
     background: transparent !important;

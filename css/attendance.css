@@ -83,6 +83,7 @@
 
 .student-info {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 8px;
   min-width: 0;
@@ -175,7 +176,7 @@
   justify-content: center;
   gap: 3px;
   padding: 6px 4px;
-  min-height: 34px;
+  min-height: 38px;
   border-radius: 7px;
   font-size: 11px;
   font-weight: 700;
@@ -226,8 +227,8 @@
 
 .grade-label {
   font-size: 10px;
-  color: #64748b !important;
-  -webkit-text-fill-color: #64748b !important;
+  color: #94a3b8 !important;
+  -webkit-text-fill-color: #94a3b8 !important;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -245,7 +246,6 @@
   -webkit-text-fill-color: #fbbf24 !important;
   text-align: center;
   cursor: pointer;
-  outline: none;
   -webkit-appearance: none;
   appearance: none;
 }

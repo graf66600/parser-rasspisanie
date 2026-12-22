@@ -16,13 +16,19 @@
   --border-hover: rgba(96, 165, 250, 0.3);
   --text-primary: #f8fafc;
   --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+  --text-muted: #94a3b8;
   --primary: #2563eb;
   --primary-hover: #1d4ed8;
   --primary-glow: rgba(37, 99, 235, 0.35);
   --success: #10b981;
   --danger: #ef4444;
   --warning: #f59e0b;
+  --z-header: 40;
+  --z-dock: 50;
+  --z-modal: 100;
+  --z-kiosk: 200;
+  --z-kiosk-modal: 210;
+  --z-toast: 300;
 }
 
 html {
@@ -56,7 +62,7 @@ body {
 header {
   position: sticky;
   top: 0;
-  z-index: 40;
+  z-index: var(--z-header, 40);
   background: rgba(11, 17, 32, 0.82);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
@@ -69,7 +75,13 @@ header .max-w-2xl {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+#forceRefreshBtn, #installPwaBtn {
+  min-width: 38px;
+  min-height: 38px;
 }
 
 #headerCurrentStatus {
@@ -104,80 +116,6 @@ main {
 .space-y-2 > * + * { margin-top: 8px; }
 .space-y-1\.5 > * + * { margin-top: 6px; }
 
-/* ПАРИРУЮЩИЙ СТЕКЛЯННЫЙ ТАБ-БАР (FLOATING GLASS DOCK) */
-.floating-bottom-nav, .main-bottom-nav, nav:not(.kiosk-nav-bar) {
-  position: fixed;
-  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-  left: 50%;
-  transform: translateX(-50%);
-  width: calc(100% - 20px);
-  max-width: 460px;
-  z-index: 50;
-  background: rgba(15, 23, 42, 0.85);
-  backdrop-filter: blur(20px) saturate(190%);
-  -webkit-backdrop-filter: blur(20px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 22px;
-  padding: 5px 6px;
-  box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.05);
-}
-
-.floating-bottom-nav .grid, .main-bottom-nav .grid, nav:not(.kiosk-nav-bar) .grid {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 3px;
-  align-items: center;
-  max-width: 460px;
-  margin: 0 auto;
-}
-
-.tab-nav-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  padding: 6px 2px;
-  border-radius: 14px;
-  background: transparent;
-  border: 1px solid transparent;
-  color: var(--text-secondary);
-  font-size: 10px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  user-select: none;
-  touch-action: manipulation;
-}
-
-.tab-nav-btn:hover {
-  color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.tab-nav-btn:active {
-  transform: scale(0.92);
-}
-
-.tab-nav-btn svg {
-  width: 20px;
-  height: 20px;
-  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.tab-nav-btn.text-blue-500,
-.tab-nav-btn.active-tab-nav {
-  color: #60a5fa !important;
-  background: rgba(37, 99, 235, 0.16);
-  border-color: rgba(96, 165, 250, 0.25);
-  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.2);
-}
-
-.tab-nav-btn.text-blue-500 svg,
-.tab-nav-btn.active-tab-nav svg {
-  transform: translateY(-1px) scale(1.05);
-}
-
 /* КАРТОЧКА ПРЕПОДАВАТЕЛЯ (GLASSMORPHISM) */
 .teacher-card-glass {
   background: rgba(17, 24, 39, 0.72);
@@ -211,8 +149,9 @@ main {
   max-width: 140px;
 }
 
-.teacher-select-pill:focus {
-  outline: none;
+.teacher-select-pill:focus-visible {
+  outline: 2px solid #7dd3fc;
+  outline-offset: 2px;
   border-color: #3b82f6;
   box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
 }

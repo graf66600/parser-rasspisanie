@@ -12,6 +12,8 @@ function ensureToastContainer() {
       toastContainer = document.createElement('div');
       toastContainer.id = 'pwaToastContainer';
       toastContainer.className = 'pwa-toast-container';
+      toastContainer.setAttribute('role', 'status');
+      toastContainer.setAttribute('aria-live', 'polite');
       document.body.appendChild(toastContainer);
     }
   }

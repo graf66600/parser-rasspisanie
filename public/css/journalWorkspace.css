@@ -29,7 +29,8 @@ body > main { padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
 #tabJournal .form-input,
 #tabJournal .custom-date-input { min-height: 46px; border-color: #4b6478; font-size: 15px; }
 #tabJournal .custom-textarea { font-size: 15px; line-height: 1.65; min-height: 92px; }
-#tabJournal .journal-meta-box { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+#tabJournal .journal-meta-box { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px 12px; }
+@media (min-width: 520px) { #tabJournal .journal-meta-box { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 #tabJournal .journal-field-group > .flex { flex-wrap: wrap; gap: 6px; }
 #tabJournal .course-pair-pill { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 #tabJournal .topic-box { padding-top: 8px; }
@@ -80,10 +81,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 #journalSummaryModal .summary-table { font-size: 13px; }
 #journalSummaryModal .summary-table th,
 #journalSummaryModal .summary-table td { min-width: 46px; height: 44px; border-color: #3c5669; }
+#journalSummaryModal .summary-table .header-num,
+#journalSummaryModal .summary-table .cell-num { position: sticky; left: 0; z-index: 2; width: 34px; min-width: 34px; max-width: 34px; background: #1a3348; }
 #journalSummaryModal .summary-table .header-name,
-#journalSummaryModal .summary-table .cell-name { position: sticky; left: 0; z-index: 2; background: #1a3348; min-width: 138px; max-width: 180px; white-space: normal; overflow-wrap: anywhere; border-right: 2px solid #66869b; }
+#journalSummaryModal .summary-table .cell-name { position: sticky; left: 34px; z-index: 2; background: #1a3348; min-width: 138px; max-width: 180px; white-space: normal; overflow-wrap: anywhere; border-right: 2px solid #66869b; }
 #journalSummaryModal .summary-table thead th { position: sticky; top: 0; z-index: 3; background: #26485f; }
-#journalSummaryModal .summary-table thead .header-name { z-index: 4; }
+#journalSummaryModal .summary-table thead .header-num,
+#journalSummaryModal .summary-table thead .header-name { z-index: 4; background: #26485f; }
 #journalSummaryModal .summary-table .cell-mark { font-variant-numeric: tabular-nums; font-size: 14px; }
 #journalSummaryModal .summary-table .cell-mark small { display: block; font-size: 11px; }
 #journalSummaryModal .summary-table .cell-conflict { outline: 2px solid #f1c477; outline-offset: -3px; color: #ffe1a8; }
@@ -109,6 +113,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 @media print {
   .journal-safety-bar, .journal-conflicts-dialog { display: none !important; }
+  #journalSummaryModal .summary-table .cell-num,
   #journalSummaryModal .summary-table .cell-name,
-  #journalSummaryModal .summary-table th { position: static; background: white; color: black; }
+  #journalSummaryModal .summary-table th { position: static !important; background: #ffffff !important; color: #000000 !important; }
 }

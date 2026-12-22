@@ -19,6 +19,7 @@ import { readLocalJournal, recoverQueuedJournal, ensureJournalRecovery, getJourn
 import { getJournalDraft, resetJournalDraft } from './journalDraft.js';
 import { isJournalDirty, markJournalClean } from './formGuard.js';
 import { updateJournalStudents } from './journalAttendance.js';
+import { showInAppToast } from './notificationToast.js';
 
 export function deleteJournalEntry(id) {
   if (state.canUseJournal === false || state.isGuestMode) return;
@@ -32,7 +33,7 @@ export function deleteJournalEntry(id) {
     writeAccountValue('pwa_journal', JSON.stringify(entries));
     state.journalEntries = entries;
   } catch (error) {
-    alert('Не удалось сохранить удаление. Выгрузите резервную копию и освободите место.');
+    showInAppToast({ title: 'Журнал', body: 'Не удалось сохранить удаление. Выгрузите резервную копию и освободите место.', icon: '⚠️', duration: 5000 });
     return;
   }
   if (getJournalDraft().entry?.id === id) {

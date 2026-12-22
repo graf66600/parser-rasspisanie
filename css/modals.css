@@ -4,6 +4,9 @@
 
 /* ЗОНА ЗАГРУЗКИ ФАЙЛА (DROPZONE) */
 .dropzone-box {
+  width: 100%;
+  display: block;
+  color: inherit;
   border: 2px dashed rgba(59, 130, 246, 0.45);
   background: rgba(30, 58, 138, 0.12);
   backdrop-filter: blur(12px);
@@ -70,6 +73,7 @@
 /* УПРАВЛЕНИЕ СТУДЕНТАМИ */
 .student-manage-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   padding: 9px 13px;
@@ -109,7 +113,7 @@
   color: #94a3b8;
   cursor: pointer;
   transition: all 0.15s ease;
-  min-height: 28px;
+  min-height: 36px;
   min-width: 44px;
   text-align: center;
 }
@@ -136,14 +140,16 @@
 .subgroup-toggle-badge {
   font-size: 10px;
   font-weight: 600;
-  padding: 2px 6px;
+  padding: 4px 8px;
   border-radius: 6px;
   border-width: 1px;
   cursor: pointer;
-  min-height: 24px;
+  min-height: 36px;
 }
 
 .student-del-btn {
+  min-height: 38px;
+  min-width: 38px;
   color: #f87171;
   font-weight: bold;
   cursor: pointer;
@@ -197,9 +203,10 @@
   cursor: pointer;
   white-space: nowrap;
   transition: all 0.15s ease;
-  min-height: 32px;
+  min-height: 38px;
   touch-action: manipulation;
 }
+#saveBulkStudentsBtn, #appendBulkStudentsBtn, #clearPhotoBtn { min-height: 38px; }
 
 .mass-action-btn:hover {
   background: rgba(51, 65, 85, 0.9);

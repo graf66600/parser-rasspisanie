@@ -23,7 +23,7 @@
 .text-slate-200 { color: #e2e8f0; }
 .text-slate-300 { color: #cbd5e1; }
 .text-slate-400 { color: #94a3b8; }
-.text-slate-500 { color: #64748b; }
+.text-slate-500 { color: #94a3b8; }
 .text-blue-200 { color: #bfdbfe; }
 .text-blue-300 { color: #93c5fd; }
 .text-blue-400 { color: #60a5fa; }
@@ -147,4 +147,5 @@
 .focus\:outline-none:focus { outline: 2px solid transparent; outline-offset: 2px; }
 .focus\:ring-0:focus { box-shadow: none; }
 .selection\:bg-blue-600::selection, .selection\:bg-blue-600 *::selection { background-color: #2563eb; }
+.preset-btn { min-height: 36px; }
 .selection\:text-white::selection, .selection\:text-white *::selection { color: #ffffff; }

@@ -7,13 +7,13 @@ test('index.html has no external CDN dependencies and sw.js normalizes cache wit
   const html = readFileSync('index.html', 'utf8');
   assert.doesNotMatch(html, /cdn\.tailwindcss\.com/);
   assert.doesNotMatch(html, /cdn\.jsdelivr\.net/);
-  assert.match(html, /\.\/css\/tailwind-base\.css\?v=94/);
-  assert.match(html, /\.\/css\/tailwind-utilities\.css\?v=94/);
-  assert.match(html, /\.\/vendor\/supabase\.min\.js\?v=94/);
-  assert.match(html, /\.\/app\.js\?v=94/);
+  assert.match(html, /\.\/css\/tailwind-base\.css\?v=95/);
+  assert.match(html, /\.\/css\/tailwind-utilities\.css\?v=95/);
+  assert.match(html, /\.\/vendor\/supabase\.min\.js\?v=95/);
+  assert.match(html, /\.\/app\.js\?v=95/);
 
   const sw = readFileSync('sw.js', 'utf8');
-  assert.match(sw, /const CACHE_NAME = 'schedule-pwa-v94'/);
+  assert.match(sw, /const CACHE_NAME = 'schedule-pwa-v95'/);
   assert.match(sw, /function normalizeCacheKey/);
   assert.match(sw, /\.\/vendor\/supabase\.min\.js/);
   assert.match(sw, /\.\/vendor\/xlsx\.full\.min\.js/);

@@ -17,6 +17,8 @@ import { captureJournalMarks, boundJournalEntry, getJournalDraft, resetJournalDr
 import { mergeJournalEntry } from './journalMerge.js';
 import { ensureJournalRecovery, archiveJournalConflicts, readLocalJournal } from './journalRecovery.js';
 import { markJournalClean, markJournalDirty, isJournalDirty } from './formGuard.js';
+import { showInAppToast } from './notificationToast.js';
+const notify = (msg, icon = 'ℹ️') => showInAppToast({ title: 'Журнал', body: msg, icon, duration: 4000 });
 
 export { updateJournalStudents, loadJournalHistory, renderJournalHistory, deleteJournalEntry };
 export { loadEntryToForm, findExistingJournalEntry };
@@ -143,11 +145,11 @@ export function setupJournalListeners() {
 export async function saveCurrentJournalEntry({ silent = false } = {}) {
   const group = document.getElementById('journalGroupSelect')?.value;
   if (!group?.trim()) {
-    if (!silent) alert('Выберите группу перед сохранением.');
+    if (!silent) notify('Выберите группу перед сохранением.', '⚠️');
     return { saved: false, reason: 'missing-group' };
   }
   if (state.isGuestMode || state.canUseJournal === false) {
-    if (!silent) alert('Для изменения отметок войдите как преподаватель.');
+    if (!silent) notify('Для изменения отметок войдите как преподаватель.', '🔒');
     return { saved: false, reason: 'guest' };
   }
   const lessonNumber = Number(document.getElementById('journalLessonNumSelect')?.value || 1);
@@ -180,7 +182,7 @@ export async function saveCurrentJournalEntry({ silent = false } = {}) {
 
   let saved;
   try { saved = readLocalJournal(); } catch {
-    if (!silent) alert('Локальный журнал повреждён. Скачайте резервную копию перед сохранением.');
+    if (!silent) notify('Локальный журнал повреждён. Скачайте резервную копию перед сохранением.', '⚠️');
     return { saved: false, reason: 'storage' };
   }
   const collision = !existing ? saved.find((e) => e.id === entryId) : null;
@@ -204,7 +206,7 @@ export async function saveCurrentJournalEntry({ silent = false } = {}) {
     clearJournalTombstone(entry.id);
     writeAccountValue('pwa_journal', JSON.stringify(saved));
   } catch {
-    if (!silent) alert('Не удалось сохранить занятие на устройстве. Освободите место и повторите сохранение.');
+    if (!silent) notify('Не удалось сохранить занятие на устройстве. Освободите место и повторите сохранение.', '⚠️');
     return { saved: false, reason: 'storage' };
   }
   state.journalEntries = saved;
@@ -212,6 +214,6 @@ export async function saveCurrentJournalEntry({ silent = false } = {}) {
   void flushSyncQueue();
   loadEntryToForm(entry);
   renderJournalHistory();
-  if (!silent) alert(`✅ Занятие (${currentTeacher}) сохранено на устройстве. Статус отправки — в индикаторе синхронизации.`);
+  if (!silent) notify(`Занятие (${currentTeacher}) сохранено на устройстве.`, '✅');
   return { saved: true, entry };
 }

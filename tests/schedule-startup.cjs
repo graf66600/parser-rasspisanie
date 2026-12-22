@@ -47,6 +47,7 @@ async function loadView(file, state, document, stored = [], { now, remote, stati
       initBellsPreset: noop,
     },
     './scheduleOverrideDialog.js': { openScheduleOverrideDialog: noop },
+    './notificationToast.js': { showInAppToast: noop },
     './syncQueue.js': { enqueueJournalDeletion: noop, flushSyncQueue: noop },
     './syncStorage.js': { getSyncQueue: () => [], clearJournalTombstone: noop, getJournalTombstones: () => ({}), hasPendingJournalMutation: isPending, markJournalTombstone: noop },
     './supabaseSync.js': {

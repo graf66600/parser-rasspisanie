@@ -6,7 +6,7 @@
   color-scheme: dark;
 }
 
-.bg-slate-900 {
+.surface-card, .bg-slate-900 {
   background: var(--bg-card);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
@@ -68,15 +68,15 @@
 }
 
 /* СТИЛИ ЭЛЕМЕНТОВ ФОРМЫ (ЗАЩИТА ОТ ИНВЕРСИИ ЦВЕТОВ В DARK MODE XIAOMI) */
-.form-input, input[type="text"], select, textarea {
+.form-input, .custom-select, .custom-date-input, .custom-textarea {
   width: 100%;
-  background-color: #1e293b !important;
+  background-color: #1e293b;
   border: 1px solid #334155;
   border-radius: 10px;
   padding: 10px 12px;
-  color: #f8fafc !important;
-  -webkit-text-fill-color: #f8fafc !important;
-  color-scheme: dark !important;
+  color: #f8fafc;
+  -webkit-text-fill-color: #f8fafc;
+  color-scheme: dark;
   font-size: 13.5px;
   outline: none;
   transition: border-color 0.15s, box-shadow 0.15s;
@@ -157,6 +157,7 @@ select option {
 }
 
 .today-badge-btn {
+  min-height: 36px;
   font-size: 11px;
   font-weight: 600;
   color: #60a5fa;
@@ -183,6 +184,7 @@ select option {
 }
 
 .autofill-btn {
+  min-height: 36px;
   font-size: 11px;
   font-weight: 600;
   color: #38bdf8;
@@ -252,12 +254,15 @@ select option {
   gap: 4px;
 }
 
+@keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
 .topic-chip-btn {
   display: flex; align-items: flex-start; gap: 8px; text-align: left;
+  min-height: 38px;
   background: #1e293b; border: 1px solid #334155; border-radius: 8px;
   padding: 6px 10px; font-size: 12px; color: #f1f5f9; cursor: pointer;
   transition: background 0.15s, border-color 0.15s; width: 100%;
 }
+#unlockTeacherBtn, #cancelEditNoticeBtn { min-height: 38px; }
 .topic-chip-btn:hover { background: #334155; border-color: #3b82f6; }
 .topic-chip-num {
   font-size: 10px; font-weight: 700; padding: 2px 6px;

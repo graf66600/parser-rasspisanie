@@ -6,7 +6,7 @@
 .kiosk-modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 10000;
+  z-index: var(--z-kiosk-modal, 210);
   background: rgba(4, 9, 20, 0.85);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -100,7 +100,7 @@
 }
 
 /* ФИЛЬТР ДНЕЙ */
-.kiosk-day-filter { display: flex; gap: 8px; }
+.kiosk-day-filter { display: flex; flex-wrap: wrap; gap: 8px; }
 .kiosk-day-pill {
   padding: 8px 18px;
   min-height: 42px;

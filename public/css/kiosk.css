@@ -32,6 +32,7 @@
 body.kiosk-mode > header,
 body.kiosk-mode > main,
 body.kiosk-mode > nav,
+body.kiosk-mode > dialog,
 body.kiosk-mode #pinCodeModal,
 body.kiosk-mode #journalSummaryModal {
   display: none !important;
@@ -47,7 +48,7 @@ body.kiosk-mode {
 .kiosk-container {
   position: fixed;
   inset: 0;
-  z-index: 9999;
+  z-index: var(--z-kiosk, 200);
   background: #090e17;
   color: #f8fafc;
   display: flex;
@@ -90,7 +91,7 @@ body.kiosk-mode {
   color: #ffffff;
 }
 .kiosk-brand-title {
-  font-size: 20px;
+  font-size: clamp(16px, 1.4vw, 28px);
   font-weight: 800;
   color: #ffffff;
   letter-spacing: -0.02em;
@@ -109,7 +110,7 @@ body.kiosk-mode {
   text-align: center;
 }
 .kiosk-clock-time {
-  font-size: 32px;
+  font-size: clamp(22px, 2.2vw, 44px);
   font-weight: 800;
   color: #38bdf8;
   letter-spacing: 0.05em;
@@ -160,6 +161,7 @@ body.kiosk-mode {
   font-weight: 600;
 }
 .kiosk-action-btn {
+  min-height: 44px;
   padding: 10px 18px;
   background: #1e293b;
   color: #f1f5f9;
@@ -209,6 +211,7 @@ body.kiosk-mode {
   box-sizing: border-box;
 }
 .kiosk-nav-item {
+  min-width: 0;
   min-height: 52px;
   display: flex;
   align-items: center;
@@ -223,7 +226,8 @@ body.kiosk-mode {
   font-weight: 700;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  white-space: nowrap;
+  white-space: normal;
+  text-align: center;
   user-select: none;
   touch-action: manipulation;
 }
@@ -251,7 +255,7 @@ body.kiosk-mode {
 }
 
 .kiosk-section-header {
-  font-size: 22px;
+  font-size: clamp(18px, 1.5vw, 30px);
   font-weight: 800;
   color: #f8fafc;
   margin-bottom: 20px;

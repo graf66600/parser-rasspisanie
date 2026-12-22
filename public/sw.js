@@ -1,4 +1,4 @@
-const CACHE_NAME = 'schedule-pwa-v94';
+const CACHE_NAME = 'schedule-pwa-v95';
 const CRITICAL_ASSETS = [
   './',
   './index.html',
@@ -35,7 +35,8 @@ const OPTIONAL_ASSETS = [
   './css/kiosk.css',
   './css/kioskCards.css',
   './css/kioskSchedule.css',
-  './css/ambientBackground.css',
+  './js/modalA11y.js',
+  './js/tabNav.js',
   './js/scheduleFreshness.js',
   './js/kioskView.js',
   './js/kioskCards.js',

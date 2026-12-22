@@ -93,7 +93,7 @@ export function createHistoryCardElement(entry, { onDelete, onEdit }) {
 
     <div class="history-card-footer">
       <span class="history-stat-all">👥 Всего в записи: <b>${totalStudents}</b></span>
-      <button type="button" class="history-expand-btn" data-target="${cardId}">
+      <button type="button" class="history-expand-btn" data-target="${cardId}" aria-expanded="false" aria-controls="${cardId}">
         <span>Список группы</span>
         <span class="expand-icon">▼</span>
       </button>
@@ -147,6 +147,7 @@ export function createHistoryCardElement(entry, { onDelete, onEdit }) {
     e.stopPropagation();
     if (!fullList) return;
     const isHidden = fullList.classList.toggle('hidden');
+    expandBtn.setAttribute('aria-expanded', String(!isHidden));
     const icon = expandBtn.querySelector('.expand-icon');
     if (icon) icon.textContent = isHidden ? '▼' : '▲';
     expandBtn.classList.toggle('active', !isHidden);

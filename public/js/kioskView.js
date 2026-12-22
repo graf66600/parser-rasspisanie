@@ -76,6 +76,9 @@ async function fetchKioskData(forceRefresh = false) {
 
 export async function enterKioskMode() {
   isKioskActive = true;
+  document.querySelectorAll('dialog[open]').forEach((d) => { try { d.close(); } catch {} });
+  document.getElementById('journalSummaryModal')?.classList.add('hidden');
+  document.getElementById('pinCodeModal')?.classList.add('hidden');
   document.body.classList.add('kiosk-mode');
   document.getElementById('kioskContainer')?.classList.remove('hidden');
   const params = new URLSearchParams(window.location.search);

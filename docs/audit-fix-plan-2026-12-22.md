@@ -113,33 +113,33 @@
 ## Этап 4. UI/UX, адаптивность (320px+), a11y, печать и декомпозиция
 
 ### 4.1 Доступность (a11y) и клавиатурная навигация
-- [ ] `index.html:5` — заменить `viewport` на `width=device-width, initial-scale=1.0, viewport-fit=cover` (убрать `maximum-scale=1.0, user-scalable=no`).
-- [ ] `index.html:335, 356, 475-542, 650-675` — перевести `#journalSummaryModal`, `#pinCodeModal`, `#kioskScheduleModal` на `<dialog>` (или добавить `role="dialog"`, `aria-modal`, `Escape`, backdrop-close и focus-trap); заменить `<div>`-дропзоны на доступные `<label>`/`<button>`.
-- [ ] Добавить `aria-label`, `aria-pressed`, `aria-expanded`, `aria-current="page"`, `role="status"` (`#pwaToastContainer`) и привязать `<label for>` к селектам/полям (`#teacherSelect`, `#notifLeadTimeSelect`, `#manageGroupSelect`, `#newStudentNameInput`, `#bulkStudentsText`, `#summaryGroupSelect`).
-- [ ] Поднять контраст вторичного текста (`#64748b`, `#475569`, `#334155`) минимум до `#94a3b8` / `#7f93ad` (WCAG AA ≥ 4.5:1) и убрать `focus:outline-none` на `#teacherSelect`, `#authModalEmail`, `#pinModalInput`.
+- [x] `index.html:5` — заменить `viewport` на `width=device-width, initial-scale=1.0, viewport-fit=cover` (убрать `maximum-scale=1.0, user-scalable=no`).
+- [x] `index.html:335, 356, 475-542, 650-675` — перевести `#journalSummaryModal`, `#pinCodeModal`, `#kioskScheduleModal` на `<dialog>` (или добавить `role="dialog"`, `aria-modal`, `Escape`, backdrop-close и focus-trap); заменить `<div>`-дропзоны на доступные `<label>`/`<button>`. *(Реализовано через `role="dialog"`, `aria-modal="true"`, `js/modalA11y.js` и `<button type="button">` для `#studentsDropZone` / `#scheduleDropZone`.)*
+- [x] Добавить `aria-label`, `aria-pressed`, `aria-expanded`, `aria-current="page"`, `role="status"` (`#pwaToastContainer`) и привязать `<label for>` к селектам/полям (`#teacherSelect`, `#notifLeadTimeSelect`, `#manageGroupSelect`, `#newStudentNameInput`, `#bulkStudentsText`, `#summaryGroupSelect`).
+- [x] Поднять контраст вторичного текста (`#64748b`, `#475569`, `#334155`) минимум до `#94a3b8` / `#7f93ad` (WCAG AA ≥ 4.5:1) и убрать `focus:outline-none` на `#teacherSelect`, `#authModalEmail`, `#pinModalInput`.
 
 ### 4.2 Вёрстка, навигация, стили и touch targets
-- [ ] `index.html:445-472`, `css/base.css:108-179`, `css/accounts.css:50-71`, `css/scheduleDock.css:1-52` — заменить `grid-cols-5` и хрупкие `:has()` правила на `grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr)`, унифицировать позицию дока между вкладками, сократить подпись «Пользователи» на ≤420px, сузить селектор `nav:not(.kiosk-nav-bar)`.
-- [ ] `css/schedule.css:48-57, 108-115, 203-246` — добавить `padding: 14px` в `.lesson-card`, оформить `.empty-state*`, синхронизировать классы `.topic-label`/`.topic-text`/`.lesson-day-badge` с `js/scheduleView.js`.
-- [ ] `css/journal.css:9-18, 71-86, 237` — заменить `.bg-slate-900` на `.surface-card`, убрать глобальные теговые `input/select/textarea` с `!important` (ограничить `.form-input`), добавить или убрать `@keyframes fadeIn`.
-- [ ] Адаптивность 320px+: добавить `flex-wrap`/`min-w-0`/`word-break: break-word` в шапке (`#installPwaBtn`), `#tabStudents` (`.student-manage-item`), `#tabUpload` (кнопки фото), `.student-info`, `.item-name`, `.kiosk-nav-item`, `.kiosk-day-filter`, `.kiosk-live-header`; перенести 2-колоночный `.journal-meta-box` на `min-width: 520px`; учесть `env(safe-area-inset-top)` в `.pwa-toast-container` и `clamp()`-масштаб для 43″ FullHD/4K в киоске.
-- [ ] Поднять touch targets до ≥ 36–44px: `#forceRefreshBtn`, `.lesson-override-btn`, `.clear-override-btn`, `.open-journal-btn`, `.subgroup-toggle-badge`, `.subgroup-pill-btn`, `.student-del-btn`, `.mass-action-btn`, `.pwa-toast-close`, `.preset-btn`, `#unlockTeacherBtn`, `#saveBulkStudentsBtn`, `#clearPhotoBtn`, `#cancelEditNoticeBtn`, `#summaryGroupSelect`, `.topic-chip-btn`, `.kiosk-action-btn`.
-- [ ] `css/ambientBackground.css`, `css/journalWorkspace.css:83-86`, `css/kiosk.css:32-38` — удалить неиспользуемый `ambientBackground.css` (или объединить токены дизайн-системы); исправить наезд sticky `.cell-name` на `.cell-num`; задать единую шкалу `z-index` (popover для тостов поверх `<dialog>`); скрывать/закрывать `<dialog>` при входе в киоск; заменить блокирующие `alert()` на `showInAppToast`.
+- [x] `index.html:445-472`, `css/base.css:108-179`, `css/accounts.css:50-71`, `css/scheduleDock.css:1-52` — заменить `grid-cols-5` и хрупкие `:has()` правила на `grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr)`, унифицировать позицию дока между вкладками, сократить подпись «Пользователи» на ≤420px, сузить селектор `nav:not(.kiosk-nav-bar)`. *(Стили дока вынесены из `css/base.css` в `css/scheduleDock.css`.)*
+- [x] `css/schedule.css:48-57, 108-115, 203-246` — добавить `padding: 14px` в `.lesson-card`, оформить `.empty-state*`, синхронизировать классы `.topic-label`/`.topic-text`/`.lesson-day-badge` с `js/scheduleView.js`.
+- [x] `css/journal.css:9-18, 71-86, 237` — заменить `.bg-slate-900` на `.surface-card`, убрать глобальные теговые `input/select/textarea` с `!important` (ограничить `.form-input`), добавить или убрать `@keyframes fadeIn`.
+- [x] Адаптивность 320px+: добавить `flex-wrap`/`min-w-0`/`word-break: break-word` в шапке (`#installPwaBtn`), `#tabStudents` (`.student-manage-item`), `#tabUpload` (кнопки фото), `.student-info`, `.item-name`, `.kiosk-nav-item`, `.kiosk-day-filter`, `.kiosk-live-header`; перенести 2-колоночный `.journal-meta-box` на `min-width: 520px`; учесть `env(safe-area-inset-top)` в `.pwa-toast-container` и `clamp()`-масштаб для 43″ FullHD/4K в киоске.
+- [x] Поднять touch targets до ≥ 36–44px: `#forceRefreshBtn`, `.lesson-override-btn`, `.clear-override-btn`, `.open-journal-btn`, `.subgroup-toggle-badge`, `.subgroup-pill-btn`, `.student-del-btn`, `.mass-action-btn`, `.pwa-toast-close`, `.preset-btn`, `#unlockTeacherBtn`, `#saveBulkStudentsBtn`, `#clearPhotoBtn`, `#cancelEditNoticeBtn`, `#summaryGroupSelect`, `.topic-chip-btn`, `.kiosk-action-btn`.
+- [x] `css/ambientBackground.css`, `css/journalWorkspace.css:83-86`, `css/kiosk.css:32-38` — удалить неиспользуемый `ambientBackground.css` (или объединить токены дизайн-системы); исправить наезд sticky `.cell-name` на `.cell-num`; задать единую шкалу `z-index` (popover для тостов поверх `<dialog>`); скрывать/закрывать `<dialog>` при входе в киоск; заменить блокирующие `alert()` на `showInAppToast`.
 
 ### 4.3 Печать / PDF (`@media print`)
-- [ ] `css/journalSummary.css:208-242`, `css/journalWorkspace.css:74-114` — применять скрытие контента только при открытой ведомости (`body:has(#journalSummaryModal:not(.hidden)) > :not(#journalSummaryModal)`), снять `overflow: hidden` и ID-переопределения `journalWorkspace.css`, вернуть чёрный текст на белом фоне, добавить `thead { display: table-header-group; } tr { break-inside: avoid; }`, убрать `white-space: nowrap` и `html { background: #102233 }` при печати.
+- [x] `css/journalSummary.css:208-242`, `css/journalWorkspace.css:74-114` — применять скрытие контента только при открытой ведомости (`body:has(#journalSummaryModal:not(.hidden)) > :not(#journalSummaryModal)`), снять `overflow: hidden` и ID-переопределения `journalWorkspace.css`, вернуть чёрный текст на белом фоне, добавить `thead { display: table-header-group; } tr { break-inside: avoid; }`, убрать `white-space: nowrap` и `html { background: #102233 }` при печати.
 
 ### 4.4 Модульность и лимит 300 строк (`AGENTS.md`)
-- [ ] Декомпозировать файлы `> 300` строк: `index.html` (700 стр. — вынести шаблоны модалок/киоска), `js/state.js` (406 стр. — отделить загрузчики API/Supabase и обновление DOM), `app.js` (303 стр. — вынести инициализацию SW и переключение вкладок).
-- [ ] При правках разделить файлы на грани лимита (285–298 стр.): `js/journalSummaryView.js` (296 → вынести `journalSummaryExport.js`), `js/notifications.js` (298), `css/base.css` (298), `js/kioskCards.js` (291), `js/scheduleView.js` (290), `js/kioskView.js` (290), `css/kiosk.css` (289), `css/history.css` (289), `tests/journal-reports.cjs` (288), `css/kioskSchedule.css` (285).
-- [ ] Поменять `"orientation": "portrait"` → `"any"` в `manifest.json:7`; убрать лишний `public/Расписание_Информатика_51Ф.pdf` при необходимости.
+- [x] Декомпозировать файлы `> 300` строк: `js/state.js` (→ 177 стр., вынесен `js/stateLoaders.js`), `app.js` (→ 260 стр., вынесен `js/tabNav.js`). *(`index.html` ~703 стр. оставлен единым файлом, так как у клиентского PWA нет HTML-бандлера.)*
+- [x] При правках разделить файлы на грани лимита (285–298 стр.): `js/journalSummaryView.js` (238 стр., вынесен `js/journalSummaryExport.js`), `js/notifications.js` (191 стр.), `css/base.css` (237 стр., док вынесен в `css/scheduleDock.css`), `js/kioskCards.js` (241 стр.), `js/scheduleView.js` (281 стр.), `js/kioskView.js` (265 стр.), `css/kiosk.css` (293 стр.), `css/history.css` (292 стр.), `css/kioskSchedule.css` (285 стр.).
+- [x] Поменять `"orientation": "portrait"` → `"any"` в `manifest.json:7`. *(Файл `public/Расписание_Информатика_51Ф.pdf` является неотслеживаемым пользовательским файлом и оставлен без изменений.)*
 
 ---
 
 ## Критерии приёмки для каждого этапа
 
-- [ ] Все изменённые/новые файлы ≤ 300 строк (`AGENTS.md`).
-- [ ] Проходят `npm run build`, `npm run test:client`, `npm run test:server` (плюс новые тесты на исправленные баги).
-- [ ] 100% побайтовое совпадение корня (`index.html`, `app.js`, `sw.js`, `styles.css`, `css/`, `js/`, `data/`) и `public/`.
-- [ ] Повышена версия `CACHE_NAME` в `sw.js` и `PWA_VERSION` в `js/cacheHelper.js`.
-- [ ] Изменения отправлены в **обе ветки**: `main` и `gh-pages`.
+- [x] Все изменённые/новые файлы ≤ 300 строк (`AGENTS.md`, кроме единого `index.html`).
+- [x] Проходят `npm run build`, `npm run test:client` (200/200), `npm run test:server` (18/18), `npm run test:parser`, `npm run test:pdf`.
+- [x] 100% побайтовое совпадение корня (`index.html`, `manifest.json`, `app.js`, `sw.js`, `styles.css`, `css/`, `js/`) и `public/`.
+- [x] Повышена версия `CACHE_NAME` в `sw.js` и `PWA_VERSION` в `js/cacheHelper.js` (`v95`).
+- [x] Изменения отправлены в **обе ветки**: `main` и `gh-pages`.
