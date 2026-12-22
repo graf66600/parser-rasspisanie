@@ -14,27 +14,27 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
-  <link rel="stylesheet" href="./styles.css?v=49">
-  <link rel="stylesheet" href="./css/base.css?v=49">
-  <link rel="stylesheet" href="./css/schedule.css?v=83">
-  <link rel="stylesheet" href="./css/scheduleCalendar.css?v=84">
-  <link rel="stylesheet" href="./css/notifications.css?v=83">
-  <link rel="stylesheet" href="./css/journal.css?v=49">
-  <link rel="stylesheet" href="./css/journalStats.css?v=49">
-  <link rel="stylesheet" href="./css/attendance.css?v=49">
-  <link rel="stylesheet" href="./css/history.css?v=49">
-  <link rel="stylesheet" href="./css/modals.css?v=49">
-  <link rel="stylesheet" href="./css/journalSummary.css?v=49">
-  <link rel="stylesheet" href="./css/kiosk.css?v=49">
-  <link rel="stylesheet" href="./css/kioskCards.css?v=49">
-  <link rel="stylesheet" href="./css/kioskSchedule.css?v=49">
-  <link rel="stylesheet" href="./css/ambientBackground.css?v=49">
-  <link rel="stylesheet" href="./css/journalWorkspace.css?v=58">
-  <link rel="stylesheet" href="./css/accounts.css?v=87">
-  <link rel="stylesheet" href="./css/scheduleDock.css?v=87">
-  <link rel="preconnect" href="https://cdn.tailwindcss.com">
-  <script defer src="https://cdn.tailwindcss.com"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="./css/tailwind-base.css?v=92">
+  <link rel="stylesheet" href="./css/tailwind-utilities.css?v=92">
+  <link rel="stylesheet" href="./styles.css?v=92">
+  <link rel="stylesheet" href="./css/base.css?v=92">
+  <link rel="stylesheet" href="./css/schedule.css?v=92">
+  <link rel="stylesheet" href="./css/scheduleCalendar.css?v=92">
+  <link rel="stylesheet" href="./css/notifications.css?v=92">
+  <link rel="stylesheet" href="./css/journal.css?v=92">
+  <link rel="stylesheet" href="./css/journalStats.css?v=92">
+  <link rel="stylesheet" href="./css/attendance.css?v=92">
+  <link rel="stylesheet" href="./css/history.css?v=92">
+  <link rel="stylesheet" href="./css/modals.css?v=92">
+  <link rel="stylesheet" href="./css/journalSummary.css?v=92">
+  <link rel="stylesheet" href="./css/kiosk.css?v=92">
+  <link rel="stylesheet" href="./css/kioskCards.css?v=92">
+  <link rel="stylesheet" href="./css/kioskSchedule.css?v=92">
+  <link rel="stylesheet" href="./css/ambientBackground.css?v=92">
+  <link rel="stylesheet" href="./css/journalWorkspace.css?v=92">
+  <link rel="stylesheet" href="./css/accounts.css?v=92">
+  <link rel="stylesheet" href="./css/scheduleDock.css?v=92">
+  <script defer src="./vendor/supabase.min.js?v=92"></script>
 </head>
 <body class="bg-transparent text-slate-100 min-h-screen flex flex-col antialiased selection:bg-blue-600 selection:text-white">
 
@@ -327,7 +327,10 @@
           <summary class="font-medium text-slate-300 cursor-pointer hover:text-white">📝 Вставить список студентов текстом</summary>
           <div class="mt-2 space-y-2">
             <textarea id="bulkStudentsText" rows="4" placeholder="Вставьте список студентов (каждый с новой строки)..." class="form-input custom-textarea"></textarea>
-            <button id="saveBulkStudentsBtn" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-lg text-xs font-medium">Сохранить список</button>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" id="appendBulkStudentsBtn" class="px-3 py-1.5 bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 rounded-lg text-xs font-medium">➕ Добавить к списку</button>
+              <button type="button" id="saveBulkStudentsBtn" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-lg text-xs font-medium">🔄 Заменить весь список</button>
+            </div>
           </div>
         </details>
 
@@ -337,6 +340,10 @@
           <p class="text-xs font-semibold text-white">Загрузить файл со студентами</p>
           <p class="text-[11px] text-slate-400 mt-0.5">.xlsx, .xls, .csv, .txt</p>
         </div>
+        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+          <input type="checkbox" id="studentsImportReplaceCheckbox" class="rounded border-slate-700 text-blue-600 focus:ring-0">
+          <span>Заменить текущий список группы (иначе добавить новых)</span>
+        </label>
 
         <!-- Список добавленных студентов -->
         <div id="manageStudentsList" class="space-y-1.5">
@@ -380,9 +387,9 @@
 
         <!-- Съемка фото расписания со стенда -->
         <div class="p-3.5 bg-slate-950/60 rounded-xl border border-slate-800 space-y-2.5">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between flex-wrap gap-1">
             <span class="text-xs font-semibold text-slate-200">📸 Фото расписания со стенда</span>
-            <span class="text-[10px] text-slate-400">Быстрый снимок с камеры</span>
+            <span class="text-[10px] text-slate-400">Справочный снимок (хранится локально, без авто-распознавания)</span>
           </div>
           <div class="flex gap-2">
             <input type="file" id="cameraPhotoInput" accept="image/*" capture="environment" class="hidden">
@@ -695,6 +702,6 @@
     </nav>
   </div>
 
-  <script type="module" src="./app.js?v=87"></script>
+  <script type="module" src="./app.js?v=92"></script>
 </body>
 </html>

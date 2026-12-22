@@ -200,3 +200,28 @@
   }
   .kiosk-teacher-tile { min-height: 85px; font-size: 20px; }
 }
+
+.kiosk-empty-span-full { grid-column: 1 / -1; }
+.kiosk-lesson-badges-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.kiosk-subgroup-badge {
+  padding: 2px 8px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e9d5ff;
+  background: rgba(126, 34, 206, 0.35);
+  border: 1px solid rgba(168, 85, 247, 0.55);
+}
+.kiosk-retry-btn {
+  margin-top: 12px;
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 12px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  border: 1px solid #60a5fa;
+  cursor: pointer;
+}
+.kiosk-retry-btn:hover { background: #3b82f6; }

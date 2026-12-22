@@ -5,6 +5,7 @@ import { accountStorageVersion, readAccountValue, writeAccountValue } from './ac
 import { state } from './state.js';
 import { solePracticeSubgroup } from './lessonProgress.js';
 import { SUPABASE_URL, getSessionHeaders } from './supabaseClient.js';
+import { enqueueMutation, getSyncQueue } from './syncStorage.js';
 
 const STORAGE_KEY = 'pwa_student_subgroups';
 
@@ -66,7 +67,7 @@ export function setStudentSubgroup(group, studentName, subgroup) {
 
   state.studentSubgroups[targetKey][studentName] = subNum;
   saveSubgroupsLocally();
-  pushSubgroupsToCloud().catch(() => {});
+  queueSubgroupsSync();
 
   return subNum;
 }
@@ -89,7 +90,7 @@ export function splitGroupSubgroupsEqually(group, studentsList = []) {
   });
 
   saveSubgroupsLocally();
-  pushSubgroupsToCloud().catch(() => {});
+  queueSubgroupsSync();
 }
 
 export function setAllToSubgroup(group, studentsList = [], subNum = 1) {
@@ -109,7 +110,7 @@ export function setAllToSubgroup(group, studentsList = [], subNum = 1) {
   });
 
   saveSubgroupsLocally();
-  pushSubgroupsToCloud().catch(() => {});
+  queueSubgroupsSync();
 }
 
 export function invertGroupSubgroups(group, studentsList = []) {
@@ -130,7 +131,7 @@ export function invertGroupSubgroups(group, studentsList = []) {
   });
 
   saveSubgroupsLocally();
-  pushSubgroupsToCloud().catch(() => {});
+  queueSubgroupsSync();
 }
 
 function saveSubgroupsLocally() {
@@ -139,22 +140,35 @@ function saveSubgroupsLocally() {
   } catch (e) {}
 }
 
+function queueSubgroupsSync() {
+  try {
+    enqueueMutation({
+      id: 'student_subgroups',
+      type: 'subgroups',
+      action: 'save',
+      data: JSON.parse(JSON.stringify(state.studentSubgroups || {})),
+    });
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('pwa_sync_requested'));
+    }
+  } catch {}
+}
+
 export async function pushSubgroupsToCloud() {
   if (state.canUseJournal === false || typeof window === 'undefined' || !navigator.onLine) return;
-  try {
-    const accountVersion = accountStorageVersion();
-    const headers = await getSessionHeaders(state.currentUser?.id);
-    if (!headers || accountVersion !== accountStorageVersion()) return;
-    await fetch(`${SUPABASE_URL}/rest/v1/app_metadata?on_conflict=key`, {
-      method: 'POST',
-      headers: { ...headers, Prefer: 'resolution=merge-duplicates' },
-      body: JSON.stringify({
-        key: 'student_subgroups',
-        data: state.studentSubgroups,
-        updated_at: new Date().toISOString(),
-      }),
-    });
-  } catch (e) {}
+  const accountVersion = accountStorageVersion();
+  const headers = await getSessionHeaders(state.currentUser?.id);
+  if (!headers || accountVersion !== accountStorageVersion()) return;
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/app_metadata?on_conflict=key`, {
+    method: 'POST',
+    headers: { ...headers, Prefer: 'resolution=merge-duplicates' },
+    body: JSON.stringify({
+      key: 'student_subgroups',
+      data: state.studentSubgroups,
+      updated_at: new Date().toISOString(),
+    }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
 }
 
 export async function fetchRemoteSubgroups() {
@@ -169,10 +183,20 @@ export async function fetchRemoteSubgroups() {
     if (accountVersion === accountStorageVersion() && Array.isArray(rows) && rows[0]?.data) {
       const remote = rows[0].data;
       initStudentSubgroups();
-      // Мержим удаленные настройки с локальными
+      let hasPendingSubgroups = false;
+      try { hasPendingSubgroups = getSyncQueue().some(item => item?.type === 'subgroups'); } catch {}
+      // При наличии локальных несинхронизированных правок не затираем их удалённым снимком
       Object.keys(remote).forEach((g) => {
         if (!state.studentSubgroups[g]) state.studentSubgroups[g] = {};
-        Object.assign(state.studentSubgroups[g], remote[g]);
+        if (hasPendingSubgroups) {
+          for (const [student, sub] of Object.entries(remote[g] || {})) {
+            if (state.studentSubgroups[g][student] === undefined) {
+              state.studentSubgroups[g][student] = sub;
+            }
+          }
+        } else {
+          Object.assign(state.studentSubgroups[g], remote[g]);
+        }
       });
       saveSubgroupsLocally();
       return state.studentSubgroups;

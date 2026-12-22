@@ -4,7 +4,6 @@ import { getSyncQueue, enqueueJournalEntry, flushSyncQueue, getSyncStatus } from
 import { ensureJournalRecovery, getJournalConflicts, makeJournalBackup, readLocalJournal,
   rememberJournalBaseline, resolveJournalConflict } from './journalRecovery.js';
 import { mergeJournalEntry } from './journalMerge.js';
-import { matchesJournalTeacher } from './lessonProgress.js';
 import { hasUnsavedJournalMarks } from './journalDraft.js';
 
 const element = (tag, className, text) => {
@@ -31,7 +30,7 @@ export function renderJournalSafety() {
     const unsaved = !state.isGuestMode && state.canUseJournal !== false && hasUnsavedJournalMarks();
     const pending = getSyncQueue().length;
     const sync = getSyncStatus();
-    const conflicts = getJournalConflicts().filter(item => !item.resolvedAt && matchesJournalTeacher(item.local || item.remote || {}, state.currentTeacher));
+    const conflicts = getJournalConflicts().filter(item => !item.resolvedAt);
     const label = container.querySelector('[data-safety-status]');
     const detail = container.querySelector('[data-safety-detail]');
     const retry = container.querySelector('[data-retry-sync]');
@@ -77,16 +76,17 @@ function showJournalConflicts() {
   const close = element('button', 'journal-tool-button', 'Закрыть');
   close.type = 'button'; close.onclick = () => dialog.close(); header.append(close);
   dialog.append(header, element('p', 'journal-conflicts-intro', 'Автоматический выбор отключён. Сравните значения: исходные версии сохранятся в резервной копии даже после выбора.'));
-  const conflicts = getJournalConflicts().filter(item => !item.resolvedAt && matchesJournalTeacher(item.local || item.remote || {}, state.currentTeacher));
+  const conflicts = getJournalConflicts().filter(item => !item.resolvedAt);
   for (const conflict of conflicts) {
     const card = element('article', 'journal-conflict-card');
     const record = conflict.local || conflict.remote;
-    card.append(element('h3', '', `${record.date || ''} · ${record.group || ''} · пара ${record.lessonNumber || ''}`));
+    const teacherLabel = record.teacher ? ` · ${record.teacher}` : '';
+    card.append(element('h3', '', `${record.date || ''} · ${record.group || ''} · пара ${record.lessonNumber || ''}${teacherLabel}`));
     const snapshot = readLocalJournal().find(entry => entry.id === conflict.id);
     const choices = [];
     for (const [index, path] of (conflict.paths || []).entries()) {
       const field = element('fieldset', 'journal-conflict-field');
-      const fieldName = ({ grade: 'Оценка', status: 'Посещаемость', comment: 'Комментарий' })[path.at(-1)] || path.at(-1);
+      const fieldName = ({ grade: 'Оценка', status: 'Посещаемость', comment: 'Комментарий', topic: 'Тема', notes: 'Заметки', type: 'Тип занятия', subgroup: 'Подгруппа' })[path.at(-1)] || path.at(-1);
       field.append(element('legend', '', path[0] === 'attendance' ? `${path[1]}: ${fieldName}` : fieldName));
       const name = `conflict-${dialog.querySelectorAll('fieldset').length}-${index}`;
       for (const [source, title] of [['local', 'На устройстве'], ['remote', 'В облаке']]) {

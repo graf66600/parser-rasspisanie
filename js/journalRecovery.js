@@ -50,11 +50,31 @@ export function recoverQueuedJournal(queue) {
   return recovered;
 }
 
+function safeWriteAccount(key, value) {
+  try {
+    writeAccountValue(key, value);
+    return true;
+  } catch (err) {
+    if (err?.name !== 'QuotaExceededError') throw err;
+    try {
+      const conflicts = read(CONFLICT_KEY, []);
+      if (Array.isArray(conflicts)) {
+        const unresolved = conflicts.filter(item => !item?.resolvedAt);
+        if (unresolved.length < conflicts.length) {
+          writeAccountValue(CONFLICT_KEY, JSON.stringify(unresolved));
+        }
+      }
+      writeAccountValue(key, value);
+      return true;
+    } catch { return false; }
+  }
+}
+
 export function ensureJournalRecovery() {
   if (!accountHasRecords() || readAccountValue(RECOVERY_KEY)) return;
   const keys = ['pwa_journal', 'pwa_sync_queue', 'pwa_custom_students', 'pwa_student_subgroups', 'pwa_journal_tombstones'];
   const values = Object.fromEntries(keys.map(key => [key, readAccountValue(key)]));
-  writeAccountValue(RECOVERY_KEY, JSON.stringify({ createdAt: new Date().toISOString(), values }));
+  safeWriteAccount(RECOVERY_KEY, JSON.stringify({ createdAt: new Date().toISOString(), values }));
 }
 
 export function getJournalConflicts() {
@@ -72,14 +92,14 @@ export function archiveJournalConflicts(conflicts) {
       previous.push({ ...conflict, signature, capturedAt: new Date().toISOString() });
     }
   }
-  writeAccountValue(CONFLICT_KEY, JSON.stringify(previous));
+  safeWriteAccount(CONFLICT_KEY, JSON.stringify(previous));
 }
 
 export function resolveJournalConflict(signature) {
   const conflicts = getJournalConflicts().map(item => item.signature === signature
     ? { ...item, resolvedAt: new Date().toISOString() } : item);
   // Resolved versions remain in the recovery export; resolving never deletes history.
-  writeAccountValue(CONFLICT_KEY, JSON.stringify(conflicts));
+  safeWriteAccount(CONFLICT_KEY, JSON.stringify(conflicts));
 }
 
 export function getJournalBaseline() { return read(BASE_KEY, {}); }
@@ -87,7 +107,7 @@ export function getJournalBaseline() { return read(BASE_KEY, {}); }
 export function rememberJournalBaseline(entries) {
   const baseline = getJournalBaseline();
   for (const entry of entries) if (entry?.id) baseline[entry.id] = entry;
-  writeAccountValue(BASE_KEY, JSON.stringify(baseline));
+  safeWriteAccount(BASE_KEY, JSON.stringify(baseline));
 }
 
 export function makeJournalBackup() {

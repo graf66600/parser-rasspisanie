@@ -2,20 +2,11 @@
 import { scheduleDate, scheduleWeekday, shiftScheduleDate } from './scheduleDates.js';
 import { rememberScheduleWeek } from './scheduleArchive.js';
 import { state } from './state.js';
+import { isStaticHost } from './cacheHelper.js';
 import { getSessionHeaders } from './supabaseClient.js';
+import { compressImageToJpeg, saveStandPhoto, loadStandPhoto, deleteStandPhoto } from './photoStorage.js';
 // SCHEDULE UPLOAD VIEW (MULTI-FILE EXCEL, PDF & CAMERA PHOTO SUPPORT)
 // ==========================================================================
-
-export async function ensureXLSX() {
-  if (window.XLSX) return window.XLSX;
-  return new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = 'https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js';
-    script.onload = () => resolve(window.XLSX);
-    script.onerror = () => reject(new Error('Не удалось загрузить библиотеку обработки Excel'));
-    document.head.appendChild(script);
-  });
-}
 
 export async function handleFiles(filesList, onUploadSuccess) {
   const sStatus = document.getElementById('uploadStatusBox');
@@ -28,8 +19,7 @@ export async function handleFiles(filesList, onUploadSuccess) {
     return;
   }
 
-  const isStatic = (typeof window !== 'undefined' && (window.location.hostname.includes('github.io') || window.location.protocol === 'file:'));
-  if (isStatic) {
+  if (isStaticHost) {
     sStatus.classList.remove('hidden');
     sStatus.style.cssText = 'padding: 12px; border-radius: 12px; background: rgba(59, 130, 246, 0.15); border: 1px solid rgba(59, 130, 246, 0.3); color: #93c5fd; font-size: 12px;';
     sStatus.innerHTML = `
@@ -124,37 +114,45 @@ export function setupPhotoCaptureListeners() {
   const previewInfo = document.getElementById('photoPreviewInfo');
   const clearBtn = document.getElementById('clearPhotoBtn');
 
-  // Загружаем сохраненный снимок, если есть
-  const savedPhoto = localStorage.getItem('pwa_saved_timetable_photo');
-  if (savedPhoto && previewBox && previewImg) {
-    previewImg.src = savedPhoto;
-    previewBox.classList.remove('hidden');
-    if (previewInfo) previewInfo.textContent = 'Сохранённый снимок стенда';
-  }
+  // Загружаем сохранённый снимок из IndexedDB (с миграцией из legacy localStorage)
+  void loadStandPhoto().then((savedPhoto) => {
+    if (savedPhoto && previewBox && previewImg) {
+      previewImg.src = savedPhoto;
+      previewBox.classList.remove('hidden');
+      if (previewInfo) previewInfo.textContent = 'Сохранённый снимок стенда (локально, без распознавания)';
+    }
+  });
 
   cameraBtn?.addEventListener('click', () => cameraInput?.click());
   galleryBtn?.addEventListener('click', () => galleryInput?.click());
 
-  function handlePhotoSelected(file) {
+  async function handlePhotoSelected(file) {
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const dataUrl = e.target.result;
+    if (!String(file.type || '').startsWith('image/')) {
+      if (previewInfo) previewInfo.textContent = 'Выберите файл изображения.';
+      return;
+    }
+    try {
+      const dataUrl = await compressImageToJpeg(file, 1600, 0.78);
       if (previewImg) previewImg.src = dataUrl;
       if (previewBox) previewBox.classList.remove('hidden');
-      if (previewInfo) previewInfo.textContent = `Снимок: ${file.name || 'камера'} (${Math.round(file.size / 1024)} КБ)`;
-      try {
-        localStorage.setItem('pwa_saved_timetable_photo', dataUrl);
-      } catch (err) {}
-    };
-    reader.readAsDataURL(file);
+      const approxKb = Math.round((dataUrl.length * 0.75) / 1024);
+      const saved = await saveStandPhoto(dataUrl);
+      if (previewInfo) {
+        previewInfo.textContent = saved
+          ? `Снимок: ${file.name || 'камера'} (~${approxKb} КБ, локально)`
+          : 'Снимок отображён, но хранилище переполнено.';
+      }
+    } catch (err) {
+      if (previewInfo) previewInfo.textContent = err?.message || 'Ошибка обработки фото.';
+    }
   }
 
-  cameraInput?.addEventListener('change', (e) => handlePhotoSelected(e.target.files?.[0]));
-  galleryInput?.addEventListener('change', (e) => handlePhotoSelected(e.target.files?.[0]));
+  cameraInput?.addEventListener('change', (e) => void handlePhotoSelected(e.target.files?.[0]));
+  galleryInput?.addEventListener('change', (e) => void handlePhotoSelected(e.target.files?.[0]));
 
   clearBtn?.addEventListener('click', () => {
-    localStorage.removeItem('pwa_saved_timetable_photo');
+    void deleteStandPhoto();
     if (previewBox) previewBox.classList.add('hidden');
     if (previewImg) previewImg.src = '';
     if (cameraInput) cameraInput.value = '';

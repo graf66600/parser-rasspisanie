@@ -207,3 +207,16 @@ export async function deleteStudentFromCloud(group, studentName) {
     });
   } catch (e) { throw e; }
 }
+
+export async function pushSubgroupsToCloudRecord(subgroupsMap) {
+  const headers = await requireCloudSession();
+  await checkedFetch(`${SUPABASE_URL}/rest/v1/app_metadata?on_conflict=key`, {
+    method: 'POST',
+    headers: { ...headers, Prefer: 'resolution=merge-duplicates' },
+    body: JSON.stringify({
+      key: 'student_subgroups',
+      data: subgroupsMap || {},
+      updated_at: new Date().toISOString(),
+    }),
+  });
+}

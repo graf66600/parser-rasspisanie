@@ -108,8 +108,8 @@ export function setupAuthListeners() {
 
   getSupabaseClient()?.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_OUT') setAccountSession(null, null);
-    if (event === 'SIGNED_IN' && state.currentUser && state.currentUser.id !== session?.user.id) {
-      setAccountSession(null, null);
+    if (event === 'SIGNED_IN' && session?.user?.id && state.currentUser?.id !== session.user.id) {
+      if (state.currentUser) setAccountSession(null, null);
       if (localStorage.getItem('pwa_is_guest') !== 'true') {
         setTimeout(() => restoreSupabaseSession().catch(() => {}), 0);
       }

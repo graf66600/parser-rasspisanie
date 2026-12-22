@@ -2,6 +2,7 @@ import { readAccountValue, writeAccountValue } from './accountStorage.js';
 // Durable outbox. Each version is acknowledged separately, never a stale snapshot.
 const KEY = 'pwa_sync_queue';
 const TOMBSTONE_KEY = 'pwa_journal_tombstones';
+const TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 let sequence = 0;
 
 export function getSyncQueue() {
@@ -58,8 +59,29 @@ export function getJournalTombstones() {
   } catch { return {}; }
 }
 
-export function markJournalTombstone(id) {
+export function pruneJournalTombstones(nowMs = Date.now()) {
   const tombstones = getJournalTombstones();
+  let pendingDeletes = new Set();
+  try {
+    pendingDeletes = new Set(
+      getSyncQueue().filter(item => item?.type === 'journal' && item.action === 'delete').map(item => item.id)
+    );
+  } catch {}
+  let changed = false;
+  for (const [id, ts] of Object.entries(tombstones)) {
+    if (pendingDeletes.has(id)) continue;
+    const parsed = Date.parse(ts);
+    if (Number.isFinite(parsed) && nowMs - parsed > TOMBSTONE_TTL_MS) {
+      delete tombstones[id];
+      changed = true;
+    }
+  }
+  if (changed) writeAccountValue(TOMBSTONE_KEY, JSON.stringify(tombstones));
+  return tombstones;
+}
+
+export function markJournalTombstone(id) {
+  const tombstones = pruneJournalTombstones();
   tombstones[id] = new Date().toISOString();
   writeAccountValue(TOMBSTONE_KEY, JSON.stringify(tombstones));
 }

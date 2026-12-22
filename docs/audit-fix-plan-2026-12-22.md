@@ -58,31 +58,31 @@
 ## Этап 2. Офлайн PWA, кэш, синхронизация и киоск 43″ (`Critical` / `High`)
 
 ### 2.1 Service Worker и обновление кэша
-- [ ] `sw.js:149-155`, `index.html:17-34, 698` — нормализовать ключи кэша при `cache.put` (устранить конфликт `ignoreSearch: true` + query-версии `?v=49`/`?v=87`), перевести `./data/*.json` на Network-First с таймаутом и fallback на кэш, синхронизировать query-версии с `PWA_VERSION`.
-- [ ] `sw.js:98, 106-113, 140`, `app.js:38-40` — убрать безусловный `skipWaiting()` в `install`, показывать баннер «Доступно обновление» и перезагружать только при `!hasUnsavedJournalMarks()`; игнорировать `controllerchange` при первой установке; кэшировать критические ассеты атомарно; добавить fallback-ответ при ошибке в `sw.js:140`.
+- [x] `sw.js:149-155`, `index.html:17-34, 698` — нормализовать ключи кэша при `cache.put` (устранить конфликт `ignoreSearch: true` + query-версии `?v=49`/`?v=87`), перевести `./data/*.json` на Network-First с таймаутом и fallback на кэш, синхронизировать query-версии с `PWA_VERSION`.
+- [x] `sw.js:98, 106-113, 140`, `app.js:38-40` — убрать безусловный `skipWaiting()` в `install`, показывать баннер «Доступно обновление» и перезагружать только при `!hasUnsavedJournalMarks()`; игнорировать `controllerchange` при первой установке; кэшировать критические ассеты атомарно; добавить fallback-ответ при ошибке в `sw.js:140`.
 
 ### 2.2 Автономность офлайн (убрать CDN-зависимости)
-- [ ] `index.html:36-37`, `sw.js:121` — собрать статический CSS Tailwind локально в `css/` и добавить локальный вендорный `@supabase/supabase-js` в `STATIC_ASSETS` (полная работа вёрстки и сессий без сети).
-- [ ] `js/studentsView.js:16-25`, `js/uploadView.js:8-17` — удалить неиспользуемый дубликат `ensureXLSX` из `uploadView.js`; заменить `cdn.sheetjs.com/xlsx-latest` (без SRI) на локальный бандл в `vendor/` или зафиксированную версию с `integrity`/`crossorigin`.
+- [x] `index.html:36-37`, `sw.js:121` — собрать статический CSS Tailwind локально в `css/` и добавить локальный вендорный `@supabase/supabase-js` в `STATIC_ASSETS` (полная работа вёрстки и сессий без сети).
+- [x] `js/studentsView.js:16-25`, `js/uploadView.js:8-17` — удалить неиспользуемый дубликат `ensureXLSX` из `uploadView.js`; заменить `cdn.sheetjs.com/xlsx-latest` (без SRI) на локальный бандл в `vendor/` или зафиксированную версию с `integrity`/`crossorigin`.
 
 ### 2.3 Офлайн-доступ владельца, очередь синхронизации и `localStorage`
-- [ ] `js/staffView.js:146-166`, `js/accountState.js:17, 27, 46` — кэшировать подтверждённый факт локального владения (`user.id` + `SUPABASE_URL`) для доступа к локальному журналу/outbox в офлайне (с обязательной ревалидацией онлайн); вызывать `markJournalClean()` при смене аккаунта.
-- [ ] `js/syncQueue.js:59-104`, `js/authView.js:109-117` — обернуть `flushSyncQueue` в `navigator.locks`, подписаться на `window.addEventListener('storage', ...)` для межвкладочной синхронизации, прерывать цикл при `401`/`403`/`CLOUD_AUTH_REQUIRED`/`SYNC_NETWORK`, обрабатывать `SIGNED_IN` при `state.currentUser === null`.
-- [ ] `js/studentSubgroups.js:85-197` — проверять `res.ok`, вынести изменения подгрупп в `syncQueue` (чтобы офлайн-правки не затирались `fetchRemoteSubgroups`), вызывать `renderManageStudents()` после загрузки подгрупп.
-- [ ] `js/studentsView.js:149-152, 206-209` — разделить режимы «Добавить» и «Заменить весь список» (с подтверждением); при замене ставить `delete` для исчезнувших студентов и использовать пакетный `pushBulkStudentsToCloud()`.
-- [ ] `js/journalMerge.js:12-13, 31-38` — расширить 3-way merge на `topic`, `notes`, `type`, `subgroup` и обрабатывать явное удаление студента из `attendance`.
-- [ ] `js/uploadView.js:121-155`, `js/syncStorage.js:61-65`, `js/journalRecovery.js:53-91` — перенести фото со стенда (со сжатием JPEG или в IndexedDB), снимки `recovery` и архив конфликтов из `localStorage`; добавить TTL-очистку `pwa_journal_tombstones`; подписать в UI, что фото не распознаётся автоматически.
-- [ ] `js/cacheHelper.js:10-16`, `js/uploadView.js:23` — исключить `localhost`/`127.0.0.1`/`::1` из `isStaticHost` и использовать единую проверку во всех модулях; сбрасывать `state.schedulesAll` после успешного аплоада (`app.js:295-299`).
-- [ ] `js/journalSafetyView.js:34, 80` — показывать конфликты по всем преподавателям (не только `state.currentTeacher`).
+- [x] `js/staffView.js:146-166`, `js/accountState.js:17, 27, 46` — кэшировать подтверждённый факт локального владения (`user.id` + `SUPABASE_URL`) для доступа к локальному журналу/outbox в офлайне (с обязательной ревалидацией онлайн); вызывать `markJournalClean()` при смене аккаунта.
+- [x] `js/syncQueue.js:59-104`, `js/authView.js:109-117` — обернуть `flushSyncQueue` в `navigator.locks`, подписаться на `window.addEventListener('storage', ...)` для межвкладочной синхронизации, прерывать цикл при `401`/`403`/`CLOUD_AUTH_REQUIRED`/`SYNC_NETWORK`, обрабатывать `SIGNED_IN` при `state.currentUser === null`.
+- [x] `js/studentSubgroups.js:85-197` — проверять `res.ok`, вынести изменения подгрупп в `syncQueue` (чтобы офлайн-правки не затирались `fetchRemoteSubgroups`), вызывать `renderManageStudents()` после загрузки подгрупп.
+- [x] `js/studentsView.js:149-152, 206-209` — разделить режимы «Добавить» и «Заменить весь список» (с подтверждением); при замене ставить `delete` для исчезнувших студентов и использовать пакетный `pushBulkStudentsToCloud()`.
+- [x] `js/journalMerge.js:12-13, 31-38` — расширить 3-way merge на `topic`, `notes`, `type`, `subgroup` и обрабатывать явное удаление студента из `attendance`.
+- [x] `js/uploadView.js:121-155`, `js/syncStorage.js:61-65`, `js/journalRecovery.js:53-91` — перенести фото со стенда (со сжатием JPEG или в IndexedDB), снимки `recovery` и архив конфликтов из `localStorage`; добавить TTL-очистку `pwa_journal_tombstones`; подписать в UI, что фото не распознаётся автоматически.
+- [x] `js/cacheHelper.js:10-16`, `js/uploadView.js:23` — исключить `localhost`/`127.0.0.1`/`::1` из `isStaticHost` и использовать единую проверку во всех модулях; сбрасывать `state.schedulesAll` после успешного аплоада (`app.js:295-299`).
+- [x] `js/journalSafetyView.js:34, 80` — показывать конфликты по всем преподавателям (не только `state.currentTeacher`).
 
 ### 2.4 Режим киоска / информационное табло 43″
-- [ ] `js/kioskData.js:32-55`, `js/kioskView.js:29` — убрать top-level `loadAllSchedulesData()`, добавить инвалидацию кэша, подписаться на `pwa_schedule_updated` и добавить фоновый рефетч (5–10 мин).
-- [ ] `js/kioskView.js:163-178` — убрать бесконечную рекурсию fetch при пустом оффлайн-ответе; добавить состояние ошибки с кнопкой «Повторить».
-- [ ] `js/kioskView.js:60, 112-131, 196, 266-284` — добавить `if (!isKioskActive) return;` в `resetInactivityTimer()`, подключать глобальные слушатели активности только в режиме киоска, обнулять `clockInterval`/`inactivityTimer`.
-- [ ] `js/kioskCards.js:102, 189, 256`, `js/kioskData.js:141-173, 214-228` — использовать `lessonSlot(l, getBellsSchedule())`, передавать `bell: firstBell`, исправить показ 1-й утренней пары после `status === 'after'` и `undefined-я пара` при `weekend`, поддержать `fixedTime`-события и вывод `(N п/г)`.
-- [ ] `js/kioskView.js:103-105, 226, 261-272` — обновлять `live`, `bells` и открытую модалку по смене минуты; скрывать `#kioskExitBtn` при `?kiosk=1`; проверять `requestFullscreen?.()` и слушать `fullscreenchange`; добавить guard от повторного `setupKioskEventListeners()`.
-- [ ] `kiosk-astra.sh`, `schedule-kiosk.desktop` — пересохранить с переводами строк **LF** (`\n`), добавить `.gitattributes`, заменить `--incognito` на постоянный `--user-data-dir`, добавить watchdog и `--no-first-run`, убрать жёсткий путь `/home/user/`.
-- [ ] `js/kioskCards.js:83, 219, 252, 262`, `js/kioskData.js:10-30` — заменить Tailwind-классы на локальный CSS, исправить текст «в верхнем меню» → «в нижнем меню», отфильтровать `"Без преподавателя"`, переиспользовать `compareGroupNames` из `state.js`.
+- [x] `js/kioskData.js:32-55`, `js/kioskView.js:29` — убрать top-level `loadAllSchedulesData()`, добавить инвалидацию кэша, подписаться на `pwa_schedule_updated` и добавить фоновый рефетч (5–10 мин).
+- [x] `js/kioskView.js:163-178` — убрать бесконечную рекурсию fetch при пустом оффлайн-ответе; добавить состояние ошибки с кнопкой «Повторить».
+- [x] `js/kioskView.js:60, 112-131, 196, 266-284` — добавить `if (!isKioskActive) return;` в `resetInactivityTimer()`, подключать глобальные слушатели активности только в режиме киоска, обнулять `clockInterval`/`inactivityTimer`.
+- [x] `js/kioskCards.js:102, 189, 256`, `js/kioskData.js:141-173, 214-228` — использовать `lessonSlot(l, getBellsSchedule())`, передавать `bell: firstBell`, исправить показ 1-й утренней пары после `status === 'after'` и `undefined-я пара` при `weekend`, поддержать `fixedTime`-события и вывод `(N п/г)`.
+- [x] `js/kioskView.js:103-105, 226, 261-272` — обновлять `live`, `bells` и открытую модалку по смене минуты; скрывать `#kioskExitBtn` при `?kiosk=1`; проверять `requestFullscreen?.()` и слушать `fullscreenchange`; добавить guard от повторного `setupKioskEventListeners()`.
+- [x] `kiosk-astra.sh`, `schedule-kiosk.desktop` — пересохранить с переводами строк **LF** (`\n`), добавить `.gitattributes`, заменить `--incognito` на постоянный `--user-data-dir`, добавить watchdog и `--no-first-run`, убрать жёсткий путь `/home/user/`.
+- [x] `js/kioskCards.js:83, 219, 252, 262`, `js/kioskData.js:10-30` — заменить Tailwind-классы на локальный CSS, исправить текст «в верхнем меню» → «в нижнем меню», отфильтровать `"Без преподавателя"`, переиспользовать `compareGroupNames` из `state.js`.
 
 ---
 

@@ -21,24 +21,9 @@ import { setupJournalSafety } from './js/journalSafetyView.js';
 import { flushSyncQueue } from './js/syncQueue.js';
 import { matchingGroupOption, effectiveSubgroup } from './js/lessonProgress.js';
 import { canOpenUsers, openUsers, setupUsers } from './js/staffView.js';
+import { initServiceWorkerUpdater } from './js/swUpdater.js';
 
-// Инициализация PWA и Service Worker с безопасной фоновой регистрацией
-if ('serviceWorker' in navigator) {
-  const registerServiceWorker = () => {
-    navigator.serviceWorker.register('./sw.js?v=' + PWA_VERSION).then((reg) => {
-      reg.update().catch(() => {});
-    }).catch(() => {});
-  };
-  if (document.readyState === 'complete' || document.readyState === 'interactive') {
-    registerServiceWorker();
-  } else {
-    window.addEventListener('load', registerServiceWorker);
-  }
-
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    window.location.reload();
-  });
-}
+initServiceWorkerUpdater();
 
 // Установка PWA
 let deferredPrompt;
@@ -205,7 +190,12 @@ async function initApp() {
     });
     void loadJournalHistory();
     void flushSyncQueue();
-    fetchRemoteSubgroups().then(subgroups => { if (subgroups) updateJournalStudents(); });
+    fetchRemoteSubgroups().then(subgroups => {
+      if (subgroups) {
+        updateJournalStudents();
+        renderManageStudents(updateJournalStudents);
+      }
+    });
   };
   window.addEventListener('pwa_account_changed', refreshAccountUI);
   window.addEventListener('pwa_owner_access_changed', refreshAccountUI);
@@ -237,7 +227,10 @@ async function initApp() {
   });
   setupFormGuard();
   fetchRemoteSubgroups().then((subgroups) => {
-    if (subgroups) updateJournalStudents();
+    if (subgroups) {
+      updateJournalStudents();
+      renderManageStudents(updateJournalStudents);
+    }
   }).catch(() => {});
 
   document.getElementById('unlockTeacherBtn')?.addEventListener('click', () => {
@@ -274,9 +267,12 @@ async function initApp() {
   });
   setupStudentsListeners(updateJournalStudents);
   setupUploadListeners(async () => {
+    state.schedulesAll = null;
+    try { localStorage.removeItem('pwa_kiosk_schedules_all'); } catch {}
     await loadTeachers();
     await loadSchedule(() => renderSchedule(onOpenLessonInJournal));
     populateGroupSelects(updateJournalStudents);
+    window.dispatchEvent(new Event('pwa_schedule_updated'));
     setTimeout(() => switchTab('tabSchedule'), 1200);
   });
 

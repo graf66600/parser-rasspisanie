@@ -2,7 +2,7 @@ import { state } from './state.js';
 import { SUPABASE_URL } from './supabaseClient.js';
 import { requestStaff } from './staffApi.js';
 import { downloadLegacyAccountData, hasLegacyAccountData } from './legacyAccountData.js';
-import { setOwnerAccess } from './accountState.js';
+import { readCachedOwnerAccess, setOwnerAccess } from './accountState.js';
 
 const element = id => document.getElementById(id);
 let allowed = false;
@@ -154,15 +154,22 @@ export function setupUsers(onAccessLost) {
     element('staffList').replaceChildren();
     element('usersTabButton').hidden = true;
     onAccessLost();
-    if (!state.currentUser || !navigator.onLine) return;
+    if (!state.currentUser) return;
+    if (!navigator.onLine) {
+      if (readCachedOwnerAccess(state.currentUser.id)) setOwnerAccess(true);
+      return;
+    }
     requests = new AbortController();
     const { signal } = requests;
     try {
       const result = await requestStaff('access', {}, signal);
-      if (!signal.aborted && result.allowed === true) {
+      if (signal.aborted) return;
+      if (result.allowed === true) {
         allowed = true;
         element('usersTabButton').hidden = false;
         setOwnerAccess(true);
+      } else {
+        setOwnerAccess(false);
       }
     } catch (error) {
       if (!signal.aborted && [401, 403, 404].includes(error.status)) setOwnerAccess(false);

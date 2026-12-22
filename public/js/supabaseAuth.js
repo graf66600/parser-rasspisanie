@@ -1,4 +1,5 @@
-import { setAccountSession } from './accountState.js';
+import { clearCachedOwnerAccess, setAccountSession } from './accountState.js';
+import { state } from './state.js';
 import { getSupabaseClient } from './supabaseClient.js';
 import { clearAccountStorage } from './accountStorage.js';
 import { getSyncQueue } from './syncStorage.js';
@@ -49,6 +50,7 @@ export async function signOutFromSupabase() {
   try {
     if (getSyncQueue().length === 0) clearAccountStorage();
   } catch { /* retain local storage if queue state cannot be read safely */ }
+  clearCachedOwnerAccess(state.currentUser?.id);
   setAccountSession(null, null);
 }
 

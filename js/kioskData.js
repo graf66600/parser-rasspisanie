@@ -1,7 +1,9 @@
 // ==========================================================================
 // KIOSK DATA SERVICE (расчёт текущих пар, фильтрация по группам и аудиториям)
 // ==========================================================================
-import { state, PWA_VERSION } from './state.js';
+import { state, PWA_VERSION, compareGroupNames } from './state.js';
+
+export { compareGroupNames };
 
 let allLessonsCache = null;
 let allGroupsCache = null;
@@ -12,54 +14,56 @@ const PSEUDO_TEACHERS = new Set([
   'Организация', 'Производствен', 'Профилактика', 'Психология', 'Сестринский',
 ]);
 
-export function compareGroupNames(a = '', b = '') {
-  const parse = (str) => {
-    const s = String(str || '').trim();
-    const match = s.match(/^(\d+)(.*)$/);
-    if (!match) return { num: 9999, suffix: s.toLowerCase() };
-    return { num: parseInt(match[1], 10), suffix: match[2].trim().toLowerCase() };
-  };
-  const pa = parse(a);
-  const pb = parse(b);
-  if (pa.num !== pb.num) return pa.num - pb.num;
-  const specPriority = { 'ф': 1, 'f': 1, 'мс': 2, 'mc': 2, 'фм': 3, 'fm': 3, 'лм': 4, 'lm': 4 };
-  const prioA = specPriority[pa.suffix] ?? 99;
-  const prioB = specPriority[pb.suffix] ?? 99;
-  if (prioA !== prioB) return prioA - prioB;
-  return pa.suffix.localeCompare(pb.suffix, 'ru');
+function isExcludedTeacher(name) {
+  const clean = String(name || '').trim();
+  return !clean || PSEUDO_TEACHERS.has(clean) || /^без преподавателя$/i.test(clean);
 }
 
-export async function loadAllSchedulesData() {
-  if (allLessonsCache && allLessonsCache.length > 0) return allLessonsCache;
+export function invalidateKioskCache() {
+  allLessonsCache = null;
+  allGroupsCache = null;
+  allTeachersCache = null;
+}
+
+export async function loadAllSchedulesData(forceRefresh = false) {
+  if (!forceRefresh && allLessonsCache && allLessonsCache.length > 0) return allLessonsCache;
 
   let rawData = null;
 
-  // 1. Быстрое чтение из кэша localStorage (0мс)
-  try {
-    const local = localStorage.getItem('pwa_kiosk_schedules_all');
-    if (local) {
-      const parsed = JSON.parse(local);
-      if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
-        rawData = parsed;
-      }
-    }
-  } catch (e) {}
-
-  // 2. Сетевая загрузка schedules_all.json (с версией и без)
-  if (!rawData) {
+  // 1. Быстрое чтение из кэша localStorage (0мс), если не запрошено обновление
+  if (!forceRefresh) {
     try {
-      const res = await fetch(`./data/schedules_all.json?v=${PWA_VERSION}`);
+      const local = localStorage.getItem('pwa_kiosk_schedules_all');
+      if (local) {
+        const parsed = JSON.parse(local);
+        if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
+          rawData = parsed;
+        }
+      }
+    } catch {}
+  }
+
+  // 2. Сетевая загрузка schedules_all.json
+  if (!rawData) {
+    const query = forceRefresh ? `?v=${PWA_VERSION}&t=${Date.now()}` : `?v=${PWA_VERSION}`;
+    try {
+      const res = await fetch(`./data/schedules_all.json${query}`, forceRefresh ? { cache: 'no-cache' } : undefined);
       if (res.ok) rawData = await res.json();
-    } catch (e) {}
+    } catch {}
   }
   if (!rawData) {
     try {
       const res = await fetch('./data/schedules_all.json');
       if (res.ok) rawData = await res.json();
-    } catch (e) {}
+    } catch {}
   }
 
-  // 3. Fallback на текущее расписание из state или localStorage
+  // 3. При сбое фонового обновления сохраняем уже загруженный кэш
+  if (!rawData && forceRefresh && allLessonsCache && allLessonsCache.length > 0) {
+    return allLessonsCache;
+  }
+
+  // 4. Fallback на текущее расписание из state или localStorage
   if (!rawData) {
     if (state.schedule?.lessons?.length) {
       rawData = { [state.currentTeacher || 'Преподаватель']: state.schedule.lessons };
@@ -72,7 +76,7 @@ export async function loadAllSchedulesData() {
             rawData = { [state.currentTeacher || 'Преподаватель']: parsed.lessons };
           }
         }
-      } catch (e) {}
+      } catch {}
     }
   }
 
@@ -83,7 +87,7 @@ export async function loadAllSchedulesData() {
   if (rawData && typeof rawData === 'object') {
     Object.entries(rawData).forEach(([teacher, teacherLessons]) => {
       if (Array.isArray(teacherLessons)) {
-        if (!PSEUDO_TEACHERS.has(teacher)) teachersSet.add(teacher);
+        if (!isExcludedTeacher(teacher)) teachersSet.add(teacher.trim());
         teacherLessons.forEach((l) => {
           lessons.push({ ...l, teacher: l.teacher || teacher });
           if (l.group && l.group !== '—' && l.group.trim()) groupsSet.add(l.group.trim());
@@ -93,7 +97,7 @@ export async function loadAllSchedulesData() {
 
     try {
       localStorage.setItem('pwa_kiosk_schedules_all', JSON.stringify(rawData));
-    } catch (e) {}
+    } catch {}
   }
 
   if (lessons.length > 0) {
@@ -105,17 +109,9 @@ export async function loadAllSchedulesData() {
   return allLessonsCache || [];
 }
 
-export function getAllLessonsList() {
-  return allLessonsCache || [];
-}
-
-export function getAllGroupsList() {
-  return allGroupsCache || [];
-}
-
-export function getAllTeachersList() {
-  return allTeachersCache || [];
-}
+export function getAllLessonsList() { return allLessonsCache || []; }
+export function getAllGroupsList() { return allGroupsCache || []; }
+export function getAllTeachersList() { return allTeachersCache || []; }
 
 export function getLessonsForGroup(groupName, dayOfWeek = null) {
   if (!allLessonsCache) return [];
@@ -123,7 +119,8 @@ export function getLessonsForGroup(groupName, dayOfWeek = null) {
     .filter((l) => l.group === groupName && (dayOfWeek === null || l.dayOfWeek === Number(dayOfWeek)))
     .sort((a, b) => {
       if (a.dayOfWeek !== b.dayOfWeek) return a.dayOfWeek - b.dayOfWeek;
-      return a.lessonNumber - b.lessonNumber;
+      if (a.lessonNumber !== b.lessonNumber) return a.lessonNumber - b.lessonNumber;
+      return String(a.startTime || '').localeCompare(String(b.startTime || ''));
     });
 }
 
@@ -159,17 +156,17 @@ function timeToMinutes(str) {
 export function getCurrentBellStatus(now = new Date()) {
   const jsDay = now.getDay();
   const dayOfWeek = jsDay === 0 ? 7 : jsDay;
-  if (dayOfWeek === 7) return { status: 'weekend', message: 'Сегодня воскресенье — выходной день' };
+  if (dayOfWeek === 7) return { status: 'weekend', message: 'Сегодня воскресенье — выходной день', dayOfWeek };
 
   const bells = getBellsSchedule();
-  if (!bells.length) return { status: 'idle', message: 'Расписание звонков не настроено' };
+  if (!bells.length) return { status: 'idle', message: 'Расписание звонков не настроено', dayOfWeek };
 
   const curMinutes = now.getHours() * 60 + now.getMinutes();
   const firstBell = bells[0];
   const lastBell = bells[bells.length - 1];
 
   if (curMinutes < timeToMinutes(firstBell.startTime)) {
-    return { status: 'before', targetLessonNum: 1, message: `Занятия начнутся в ${firstBell.startTime}`, dayOfWeek };
+    return { status: 'before', targetLessonNum: firstBell.lessonNumber || 1, bell: firstBell, message: `Занятия начнутся в ${firstBell.startTime}`, dayOfWeek };
   }
   if (curMinutes >= timeToMinutes(lastBell.endTime)) {
     return { status: 'after', message: 'Все занятия на сегодня окончены', dayOfWeek };
@@ -213,15 +210,27 @@ export function getCurrentBellStatus(now = new Date()) {
 
 export function getLiveSchedule(now = new Date()) {
   const bellStatus = getCurrentBellStatus(now);
-  if (!allLessonsCache || bellStatus.status === 'weekend') {
-    return { bellStatus, lessons: [] };
+  if (!allLessonsCache || bellStatus.status === 'weekend' || bellStatus.status === 'after' || bellStatus.status === 'idle') {
+    return { bellStatus, targetLessonNum: null, lessons: [] };
   }
+
+  const curMinutes = now.getHours() * 60 + now.getMinutes();
   const targetNum = bellStatus.status === 'lesson'
     ? bellStatus.currentLessonNum
     : (bellStatus.targetLessonNum || 1);
 
-  const lessons = allLessonsCache
-    .filter((l) => !l.fixedTime && l.dayOfWeek === bellStatus.dayOfWeek && l.lessonNumber === targetNum)
+  const regularLessons = allLessonsCache
+    .filter((l) => !l.fixedTime && l.dayOfWeek === bellStatus.dayOfWeek && l.lessonNumber === targetNum);
+
+  const fixedLessons = allLessonsCache.filter((l) => {
+    if (!l.fixedTime || l.dayOfWeek !== bellStatus.dayOfWeek) return false;
+    const startM = timeToMinutes(l.startTime);
+    const endM = timeToMinutes(l.endTime || l.startTime);
+    if (bellStatus.status === 'lesson') return curMinutes >= startM && curMinutes < endM;
+    return curMinutes < startM && startM - curMinutes <= 60;
+  });
+
+  const lessons = [...regularLessons, ...fixedLessons]
     .sort((a, b) => compareGroupNames(a.group, b.group));
 
   return { bellStatus, targetLessonNum: targetNum, lessons };

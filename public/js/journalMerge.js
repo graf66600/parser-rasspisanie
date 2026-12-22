@@ -2,6 +2,8 @@
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value || {}, key);
+const MERGED_META_FIELDS = ['topic', 'notes', 'type', 'subgroup'];
+const emptyMeta = value => value === undefined || value === null || value === '';
 
 export function mergeJournalEntry(local, remote, baseline, preferLocal = false) {
   if (!local) return { entry: remote, fields: [] };
@@ -12,9 +14,23 @@ export function mergeJournalEntry(local, remote, baseline, preferLocal = false) 
     if (same(a, b) || b === undefined) return a;
     if (a === undefined) return b;
     if (object(a) && object(b)) {
-      const result = { ...b, ...a };
-      for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
-        result[key] = mergeValue(a[key], b[key], base?.[key], `${path}.${key}`, [...segments, key]);
+      const result = {};
+      const keys = new Set([...Object.keys(a), ...Object.keys(b), ...Object.keys(object(base) ? base : {})]);
+      for (const key of keys) {
+        const av = a[key];
+        const bv = b[key];
+        const baseVal = object(base) ? base[key] : undefined;
+        if (baseVal !== undefined && (av === undefined || bv === undefined)) {
+          if (av === undefined && same(bv, baseVal)) continue;
+          if (bv === undefined && same(av, baseVal)) continue;
+          fields.push(`${path}.${key}`);
+          paths.push([...segments, key]);
+          if (av !== undefined) result[key] = av;
+          else if (bv !== undefined) result[key] = bv;
+          continue;
+        }
+        const mergedVal = mergeValue(av, bv, baseVal, `${path}.${key}`, [...segments, key]);
+        if (mergedVal !== undefined) result[key] = mergedVal;
       }
       return result;
     }
@@ -32,7 +48,32 @@ export function mergeJournalEntry(local, remote, baseline, preferLocal = false) 
   if (own(local, 'attendance') || own(remote, 'attendance')) {
     entry.attendance = mergeValue(local.attendance || {}, remote.attendance || {}, baseline?.attendance, 'attendance', ['attendance']);
   }
-  // Preserve comments, notes and topics if an older payload simply omits them.
+  for (const key of MERGED_META_FIELDS) {
+    if (!own(local, key) && !own(remote, key)) continue;
+    const lv = local[key];
+    const rv = remote[key];
+    const bv = baseline ? baseline[key] : undefined;
+    if (same(lv, rv) || (bv === undefined && emptyMeta(lv) && emptyMeta(rv))) {
+      if (own(local, key) || own(remote, key)) entry[key] = emptyMeta(lv) && !emptyMeta(rv) ? rv : lv;
+      continue;
+    }
+    if (bv !== undefined) {
+      if (same(lv, bv)) { entry[key] = rv; continue; }
+      if (same(rv, bv)) { entry[key] = lv; continue; }
+      fields.push(key);
+      paths.push([key]);
+      entry[key] = lv;
+    } else if (emptyMeta(lv) && !emptyMeta(rv)) {
+      entry[key] = rv;
+    } else if (!emptyMeta(lv) && emptyMeta(rv)) {
+      entry[key] = lv;
+    } else {
+      fields.push(key);
+      paths.push([key]);
+      entry[key] = preferLocal ? lv : rv;
+    }
+  }
+  // Preserve unknown/extra fields if an older payload omits them.
   for (const key of Object.keys(local)) {
     if (!own(remote, key)) entry[key] = local[key];
   }

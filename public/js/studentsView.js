@@ -4,7 +4,7 @@ import { accountStorageVersion, writeAccountValue } from './accountStorage.js';
 // STUDENTS MANAGEMENT VIEW
 // ==========================================================================
 import { state } from './state.js';
-import { enqueueStudentMutation } from './syncQueue.js';
+import { enqueueStudentMutation, enqueueBulkStudents } from './syncQueue.js';
 import {
   getStudentSubgroup,
   setStudentSubgroup,
@@ -17,11 +17,37 @@ async function ensureXLSX() {
   if (window.XLSX) return window.XLSX;
   return new Promise((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = 'https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js';
+    script.src = './vendor/xlsx.full.min.js';
     script.onload = () => resolve(window.XLSX);
-    script.onerror = () => reject(new Error('Не удалось загрузить библиотеку обработки Excel'));
+    script.onerror = () => reject(new Error('Не удалось загрузить локальную библиотеку обработки Excel'));
     document.head.appendChild(script);
   });
+}
+
+function applyImportedStudents(group, rawNames, replaceMode, onStudentsChanged) {
+  const incoming = Array.from(new Set(rawNames.map((n) => String(n || '').trim()).filter((n) => n.length > 0)));
+  if (!incoming.length) return false;
+  const previous = state.studentsByGroup[group] || [];
+  if (replaceMode && previous.length > 0) {
+    const incomingSet = new Set(incoming);
+    const removedCount = previous.filter((n) => !incomingSet.has(n)).length;
+    if (!confirm(`Заменить весь список группы ${group} (${previous.length} студ.) на новый (${incoming.length} студ.)?\nБудет удалено: ${removedCount}.`)) {
+      return false;
+    }
+  }
+  const prevSet = new Set(previous);
+  const next = replaceMode
+    ? incoming
+    : Array.from(new Set([...previous, ...incoming])).sort((a, b) => a.localeCompare(b, 'ru'));
+  const nextSet = new Set(next);
+  const added = next.filter((n) => !prevSet.has(n));
+  const removed = replaceMode ? previous.filter((n) => !nextSet.has(n)) : [];
+  state.studentsByGroup[group] = next;
+  writeAccountValue('pwa_custom_students', JSON.stringify(state.studentsByGroup));
+  enqueueBulkStudents(group, replaceMode ? next : added, removed);
+  renderManageStudents(onStudentsChanged);
+  if (typeof onStudentsChanged === 'function') onStudentsChanged();
+  return { count: next.length, added: added.length, removed: removed.length };
 }
 
 export function renderManageStudents(onStudentsChanged) {
@@ -146,23 +172,23 @@ export function setupStudentsListeners(onStudentsChanged) {
     if (typeof onStudentsChanged === 'function') onStudentsChanged();
   });
 
-  document.getElementById('saveBulkStudentsBtn')?.addEventListener('click', () => {
-    if (state.canUseJournal === false) return;
+  const handleBulkText = (replaceMode) => {
+    if (state.canUseJournal === false || state.isGuestMode) return;
     const textarea = document.getElementById('bulkStudentsText');
     const group = document.getElementById('manageGroupSelect')?.value;
     const text = textarea?.value.trim();
     if (!text || !group) return;
-
     const lines = text.split(/\r?\n/).map((l) => l.trim().replace(/^[\d\s\.\,\-\)\(\]]+/, '').trim()).filter((l) => l.length > 0);
-    state.studentsByGroup[group] = Array.from(new Set(lines));
-    writeAccountValue('pwa_custom_students', JSON.stringify(state.studentsByGroup));
-    enqueueStudentMutation(group, state.studentsByGroup[group]);
-
+    const result = applyImportedStudents(group, lines, replaceMode, onStudentsChanged);
+    if (!result) return;
     textarea.value = '';
-    alert(`✅ Список студентов группы ${group} сохранен!`);
-    renderManageStudents(onStudentsChanged);
-    if (typeof onStudentsChanged === 'function') onStudentsChanged();
-  });
+    alert(replaceMode
+      ? `✅ Список группы ${group} заменён (${result.count} студ., удалено: ${result.removed}).`
+      : `✅ В группу ${group} добавлено: ${result.added} (всего: ${result.count}).`);
+  };
+
+  document.getElementById('appendBulkStudentsBtn')?.addEventListener('click', () => handleBulkText(false));
+  document.getElementById('saveBulkStudentsBtn')?.addEventListener('click', () => handleBulkText(true));
 
   document.getElementById('studentsDropZone')?.addEventListener('click', () => {
     if (state.canUseJournal === false || state.isGuestMode) return;
@@ -170,16 +196,16 @@ export function setupStudentsListeners(onStudentsChanged) {
   });
 
   document.getElementById('studentsFileInput')?.addEventListener('change', async (e) => {
-    if (state.canUseJournal === false) return;
+    if (state.canUseJournal === false || state.isGuestMode) return;
     const accountVersion = accountStorageVersion();
     const file = e.target.files?.[0];
     const group = document.getElementById('manageGroupSelect')?.value;
     if (!file || !group) return;
-
-    if (file.name.endsWith('.xlsx') || file.name.endsWith('.xls')) {
+    const isExcel = /\.(xlsx|xls)$/i.test(file.name);
+    if (isExcel) {
       try {
         await ensureXLSX();
-      } catch (e) {
+      } catch {
         alert('Не удалось загрузить библиотеку для чтения Excel');
         return;
       }
@@ -191,7 +217,7 @@ export function setupStudentsListeners(onStudentsChanged) {
       try {
         const data = evt.target.result;
         let names = [];
-        if (file.name.endsWith('.xlsx') || file.name.endsWith('.xls')) {
+        if (isExcel) {
           if (window.XLSX) {
             const wb = window.XLSX.read(data, { type: 'binary' });
             const firstSheet = wb.Sheets[wb.SheetNames[0]];
@@ -212,24 +238,23 @@ export function setupStudentsListeners(onStudentsChanged) {
         }
 
         if (names.length > 0) {
-          state.studentsByGroup[group] = Array.from(new Set(names));
-          writeAccountValue('pwa_custom_students', JSON.stringify(state.studentsByGroup));
-          enqueueStudentMutation(group, state.studentsByGroup[group]);
-          alert(`✅ Загружено ${names.length} студентов для группы ${group}!`);
-          renderManageStudents(onStudentsChanged);
-          if (typeof onStudentsChanged === 'function') onStudentsChanged();
+          const replaceMode = Boolean(document.getElementById('studentsImportReplaceCheckbox')?.checked);
+          const result = applyImportedStudents(group, names, replaceMode, onStudentsChanged);
+          if (result) {
+            alert(replaceMode
+              ? `✅ Список группы ${group} заменён (${result.count} студ., удалено: ${result.removed}).`
+              : `✅ Добавлено ${result.added} студ. в группу ${group} (всего: ${result.count}).`);
+          }
         } else {
           alert('В файле не найдено ФИО студентов');
         }
-      } catch (err) {
+      } catch {
         alert('Ошибка парсинга файла со студентами');
       }
     };
 
-    if (file.name.endsWith('.xlsx') || file.name.endsWith('.xls')) {
-      reader.readAsBinaryString(file);
-    } else {
-      reader.readAsArrayBuffer(file);
-    }
+    if (isExcel) reader.readAsBinaryString(file);
+    else reader.readAsArrayBuffer(file);
+    e.target.value = '';
   });
 }

@@ -1,11 +1,12 @@
-// Durable outbox for journal saves/deletions and student changes.
+// Durable outbox for journal saves/deletions, student and subgroup changes.
 import { pushJournalEntryToCloud, deleteJournalEntryFromCloud,
-  pushStudentToCloud, deleteStudentFromCloud } from './cloudRecords.js';
+  pushStudentToCloud, pushBulkStudentsToCloud, deleteStudentFromCloud,
+  pushSubgroupsToCloudRecord } from './cloudRecords.js';
 import { isStaticHost } from './cacheHelper.js';
 import { checkedFetch } from './syncTransport.js';
 import { recoverQueuedJournal } from './journalRecovery.js';
 import { getSyncQueue, enqueueMutation, acknowledgeMutation, sameMutation } from './syncStorage.js';
-import { accountCanSync, accountStorageVersion } from './accountStorage.js';
+import { accountCanSync, accountStorageVersion, readAccountValue } from './accountStorage.js';
 import { getSessionHeaders } from './supabaseClient.js';
 import { state } from './state.js';
 export { getSyncQueue } from './syncStorage.js';
@@ -33,12 +34,25 @@ export function enqueueStudentMutation(group, names, action = 'save') {
   void flushSyncQueue();
 }
 
+export function enqueueBulkStudents(group, addedNames = [], removedNames = []) {
+  if (addedNames.length > 0) {
+    enqueueMutation({ id: JSON.stringify([group, 'bulk']), type: 'student_bulk', action: 'save', group, names: addedNames });
+  }
+  for (const name of removedNames) {
+    enqueueMutation({ id: JSON.stringify([group, name]), type: 'student', action: 'delete', group, name });
+  }
+  renderSyncBadge();
+  void flushSyncQueue();
+}
+
 async function sendCloud(item) {
   if (item.type === 'journal') {
     return item.action === 'delete' ? deleteJournalEntryFromCloud(item.id) : pushJournalEntryToCloud(item.entry, () => getSyncQueue().some(current => sameMutation(current, item)));
   }
   if (item.type === 'student') return item.action === 'delete'
     ? deleteStudentFromCloud(item.group, item.name) : pushStudentToCloud(item.group, item.name);
+  if (item.type === 'student_bulk') return pushBulkStudentsToCloud(item.group, item.names || []);
+  if (item.type === 'subgroups') return pushSubgroupsToCloudRecord(item.data);
   throw new Error('Неизвестный тип операции очереди');
 }
 
@@ -54,9 +68,15 @@ async function sendApi(item) {
     ? checkedFetch(`./api/students?group=${encodeURIComponent(item.group)}&student=${encodeURIComponent(item.name)}`, { method: 'DELETE', headers })
     : checkedFetch('./api/students', { method: 'POST', headers,
       body: JSON.stringify({ group: item.group, student: item.name }) });
+  if (item.type === 'student_bulk') {
+    for (const name of (item.names || [])) {
+      await checkedFetch('./api/students', { method: 'POST', headers,
+        body: JSON.stringify({ group: item.group, student: name }) });
+    }
+  }
 }
 
-export async function flushSyncQueue() {
+async function runFlush() {
   if (isFlushing || !navigator.onLine || !accountCanSync()) { renderSyncBadge(isFlushing); return; }
   const accountVersion = accountStorageVersion();
   isFlushing = true;
@@ -67,7 +87,8 @@ export async function flushSyncQueue() {
     if (queue.some(item => item?.type === 'journal')) recoverQueuedJournal(queue);
     for (const item of queue) {
       if (accountVersion !== accountStorageVersion()) break;
-      if (isStaticHost && item.confirmed?.cloud) {
+      const cloudOnly = isStaticHost || item.type === 'subgroups';
+      if (cloudOnly && item.confirmed?.cloud) {
         acknowledgeMutation(item, null);
         continue;
       }
@@ -79,17 +100,23 @@ export async function flushSyncQueue() {
           const sentEntry = await sendCloud(item);
           if (accountVersion !== accountStorageVersion()) break;
           if (sentEntry?.id && item.type === 'journal') apiItem = { ...item, entry: sentEntry };
-          acknowledgeMutation(item, isStaticHost ? null : 'cloud');
+          acknowledgeMutation(item, cloudOnly ? null : 'cloud');
+          if (cloudOnly) continue;
         } catch (error) {
           if (accountVersion !== accountStorageVersion()) break;
           lastSyncError = error.message;
           console.warn('Облако не подтвердило запись; она остаётся в очереди:', error);
-          if (isStaticHost && error.code === 'SYNC_NETWORK') break;
-          if (error.code === 'JOURNAL_CONFLICT') continue;
+          if (
+            error.code === 'CLOUD_AUTH_REQUIRED' ||
+            error.code === 'SYNC_NETWORK' ||
+            error.status === 401 ||
+            error.status === 403
+          ) break;
+          continue;
         }
       }
       if (!getSyncQueue().some(current => sameMutation(current, item))) continue;
-      if (!isStaticHost && !item.confirmed?.api) {
+      if (!cloudOnly && !item.confirmed?.api) {
         try {
           await sendApi(apiItem);
           if (accountVersion !== accountStorageVersion()) break;
@@ -101,6 +128,16 @@ export async function flushSyncQueue() {
     lastSyncError = error.message;
     console.warn('Синхронизация остановлена; сохранённые данные не перезаписаны:', error);
   } finally { isFlushing = false; renderSyncBadge(); }
+}
+
+export async function flushSyncQueue() {
+  if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+    return navigator.locks.request('pwa_sync_queue_flush', { ifAvailable: true }, async (lock) => {
+      if (!lock) return;
+      await runFlush();
+    });
+  }
+  await runFlush();
 }
 
 export function renderSyncBadge(syncingNow = false) {
@@ -177,6 +214,27 @@ export function setupSyncQueueAutoFlush() {
 
   window.addEventListener('offline', () => {
     renderSyncBadge();
+  });
+
+  window.addEventListener('pwa_sync_requested', () => {
+    void flushSyncQueue();
+  });
+
+  window.addEventListener('storage', (e) => {
+    const key = e.key || '';
+    if (!key.startsWith('pwa_sync_queue:') && !key.startsWith('pwa_journal:') &&
+        !key.startsWith('pwa_custom_students:') && !key.startsWith('pwa_student_subgroups:')) return;
+    try {
+      if (key.startsWith('pwa_journal:')) {
+        state.journalEntries = JSON.parse(readAccountValue('pwa_journal') || '[]');
+      } else if (key.startsWith('pwa_custom_students:')) {
+        state.studentsByGroup = JSON.parse(readAccountValue('pwa_custom_students') || '{}');
+      } else if (key.startsWith('pwa_student_subgroups:')) {
+        state.studentSubgroups = JSON.parse(readAccountValue('pwa_student_subgroups') || '{}');
+      }
+    } catch {}
+    renderSyncBadge();
+    window.dispatchEvent(new Event('pwa_journal_updated'));
   });
 
   // Периодическая проверка раз в 30 секунд
