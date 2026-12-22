@@ -101,8 +101,7 @@ export async function handleFiles(filesList, onUploadSuccess) {
     <div class="font-bold">ℹ️ Внимание: режим GitHub Pages</div>
     <div class="mt-1 text-slate-300">
       В облачном PWA расписание читается из репозитория. Для применения новых файлов (${files.length} шт.):<br>
-      • Запустите локальный сервер: <code>npm run dev</code> или <code>npm run parse</code>.<br>
-      • Либо отправьте PDF-файлы в Telegram-бота колледжа.
+      • Запустите локальный сервер: <code>npm run dev</code> или <code>npm start</code>.
     </div>
   `;
 }

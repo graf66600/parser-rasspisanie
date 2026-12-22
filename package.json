@@ -1,7 +1,7 @@
 {
   "name": "schedule-parser-bot",
   "version": "1.0.0",
-  "description": "Telegram-бот для парсинга расписания из Excel и напоминания о парах преподавателю (Трипольский)",
+  "description": "PWA-приложение и сервер парсинга расписания колледжа (Excel/PDF) с журналом и режимом киоска",
   "main": "dist/index.js",
   "scripts": {
     "build": "tsc",
@@ -16,26 +16,22 @@
     "apply:schedule": "tsx src/scripts/applySchedule.ts"
   },
   "keywords": [
-    "telegram",
-    "telegraf",
     "schedule",
     "excel",
-    "bot"
+    "pdf",
+    "pwa"
   ],
   "author": "",
   "license": "ISC",
   "dependencies": {
     "dotenv": "^16.4.7",
-    "node-cron": "^3.0.3",
     "pdf-parse": "^1.1.4",
-    "telegraf": "^4.16.3",
     "xlsx": "^0.18.5",
     "zod": "^3.24.2"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.3.15",
     "@types/node": "^22.13.9",
-    "@types/node-cron": "^3.0.11",
     "@types/pdf-parse": "^1.1.5",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2"

@@ -40,26 +40,6 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-// Асинхронное неблокирующее подключение Telegram WebApp только при запуске внутри Telegram
-const isTelegramEnv = typeof window !== 'undefined' && (
-  Boolean(window.TelegramWebviewProxy) ||
-  window.location.hash.includes('tgWebAppData') ||
-  window.location.search.includes('tgWebApp') ||
-  navigator.userAgent.includes('Telegram')
-);
-if (isTelegramEnv) {
-  const tgScript = document.createElement('script');
-  tgScript.src = 'https://telegram.org/js/telegram-web-app.js';
-  tgScript.async = true;
-  tgScript.onload = () => {
-    try {
-      window.Telegram?.WebApp?.ready();
-      window.Telegram?.WebApp?.expand();
-    } catch (e) {}
-  };
-  document.head.appendChild(tgScript);
-}
-
 // Установка PWA
 let deferredPrompt;
 const installBtn = document.getElementById('installPwaBtn');
